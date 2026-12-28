@@ -91,10 +91,16 @@ select:focus-visible {
     gap: 12px;
 }
 
-.app-brand {
+.app-brand-btn {
     display: flex;
     align-items: center;
     gap: 12px;
+    border: 0;
+    background: transparent;
+    padding: 0;
+    color: inherit;
+    text-align: start;
+    cursor: pointer;
 }
 
 .app-brand-icon {
@@ -401,6 +407,165 @@ select:focus-visible {
     border-radius: 0;
     background: var(--scout-red);
     transition: width 0.25s ease;
+}
+
+/* ---------- Parent Welcome & Search Screens ---------- */
+
+.app-welcome {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: calc(100vh - 150px);
+    padding: 20px 0;
+}
+
+.app-welcome-card {
+    width: min(100%, 540px);
+    background: var(--card);
+    border: 3px solid var(--border);
+    box-shadow: var(--shadow-lg);
+    padding: 40px 28px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+}
+
+.app-welcome-emblem {
+    width: 72px;
+    height: 72px;
+    border: 3px solid var(--border);
+    background: var(--scout-red);
+    color: var(--yellow);
+    box-shadow: var(--shadow);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.app-welcome-tag {
+    display: inline-block;
+    padding: 3px 12px;
+    border: 2px solid var(--border);
+    background: var(--yellow);
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 900;
+    box-shadow: var(--shadow-sm);
+}
+
+.app-welcome-title {
+    margin: 4px 0 0;
+    font-size: clamp(28px, 5vw, 40px);
+    font-weight: 900;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+}
+
+.app-highlight {
+    background: linear-gradient(180deg, transparent 62%, var(--yellow) 62%);
+    padding: 0 4px;
+}
+
+.app-welcome-desc {
+    margin: 0;
+    max-width: 40ch;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--muted);
+    line-height: 1.7;
+}
+
+.app-welcome-cta {
+    margin-top: 10px;
+    min-height: 54px;
+    padding: 0 34px;
+    border-radius: 0;
+    border: 3px solid var(--border);
+    background: var(--scout-red);
+    color: #ffffff;
+    font-size: 18px;
+    font-weight: 900;
+    box-shadow: var(--shadow);
+    cursor: pointer;
+    transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.12s ease;
+}
+
+.app-welcome-cta:hover {
+    background: var(--scout-red-hover);
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-lg);
+}
+
+.app-welcome-cta:active {
+    transform: translate(2px, 2px);
+    box-shadow: none;
+}
+
+.app-search-screen,
+.app-parent-detail {
+    width: min(100%, 660px);
+    margin: 12px auto 0;
+}
+
+.app-parent-detail .app-back-btn {
+    display: inline-flex;
+}
+
+.app-search-card {
+    background: var(--card);
+    border: 3px solid var(--border);
+    box-shadow: var(--shadow);
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.app-search-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.app-search-head .app-detail-kicker {
+    margin-bottom: 0;
+}
+
+.app-back-btn.is-always {
+    display: inline-flex;
+}
+
+.app-search-title {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 900;
+}
+
+.app-search.is-lg {
+    min-height: 50px;
+    font-size: 16px;
+}
+
+.app-search-hint {
+    margin: 0;
+    padding: 16px;
+    border: 2px dashed var(--border);
+    background: var(--surface-page);
+    text-align: center;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--muted);
+}
+
+.app-search-results {
+    border: 2px solid var(--border);
+    background: var(--panel);
+    box-shadow: var(--shadow-sm);
+    display: flex;
+    flex-direction: column;
 }
 
 /* ---------- Master-Detail Workspace ---------- */

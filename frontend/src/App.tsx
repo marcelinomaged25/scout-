@@ -11,6 +11,8 @@ import { Stars } from './components/Stars';
 import type { AppConfig, Boy, PendingRequest, YearRecords } from './types';
 import { DEFAULT_MONTHS, normalize } from './utils/format';
 
+type ParentStep = 'welcome' | 'search' | 'detail';
+
 const FALLBACK_CONFIG: AppConfig = {
     fee: 15,
     months: DEFAULT_MONTHS,
@@ -24,6 +26,9 @@ export default function App() {
     const [admin, setAdmin] = useState(false);
     const [adminTab, setAdminTab] = useState<AdminTab>('payments');
     const [showLogin, setShowLogin] = useState(false);
+
+    const [parentStep, setParentStep] = useState<ParentStep>('welcome');
+    const [parentQuery, setParentQuery] = useState('');
 
     const [boys, setBoys] = useState<Boy[]>([]);
     const [years, setYears] = useState<string[]>(['2027']);
@@ -150,6 +155,8 @@ export default function App() {
         setAdmin(false);
         setAdminTab('payments');
         setPendingRequests([]);
+        setParentStep('welcome');
+        setParentQuery('');
     }, []);
 
     const handleSubmitPending = useCallback(
@@ -260,6 +267,12 @@ export default function App() {
         });
     }, [query, filter, yearRecords, boys, config.months.length]);
 
+    const parentMatches = useMemo(() => {
+        const q = normalize(parentQuery);
+        if (q.length < 2) return [];
+        return boys.filter((boy) => normalize(boy.name).includes(q));
+    }, [parentQuery, boys]);
+
     const paidMonths = useMemo(
         () => boys.reduce((sum, boy) => sum + (yearRecords[String(boy.n)] ?? []).length, 0),
         [yearRecords, boys],
@@ -277,9 +290,18 @@ export default function App() {
         <div className="app-root" lang="ar" dir="rtl">
             <header className="app-header">
                 <div className="app-header-inner">
-                    <div className="app-brand">
+                    <button
+                        type="button"
+                        className="app-brand-btn"
+                        onClick={() => {
+                            if (!admin) {
+                                setParentStep('welcome');
+                                setParentQuery('');
+                            }
+                        }}
+                    >
                         <span className="app-brand-icon">
-                            <Stars size={22} />
+                            <Stars size={24} />
                         </span>
                         <div>
                             <h1 className="app-brand-title">فريق أشبال</h1>
@@ -287,7 +309,7 @@ export default function App() {
                                 اشتراك {year} • {config.fee} جنيه / شهر
                             </p>
                         </div>
-                    </div>
+                    </button>
 
                     <div className="app-header-actions">
                         {!admin && years.length > 1 ? (
@@ -330,93 +352,203 @@ export default function App() {
                 ) : null}
 
                 {admin ? (
-                    <AdminDashboard
-                        year={year}
-                        years={years}
-                        onYearChange={handleYearChange}
-                        onAddYear={handleAddYear}
-                        onDeleteYear={handleDeleteYear}
-                        collected={collected}
-                        outstanding={outstanding}
-                        paidMonths={paidMonths}
-                        totalMonths={boys.length * config.months.length}
-                        doneBoys={doneBoys}
-                        boysCount={boys.length}
-                        pendingCount={pendingRequests.length}
-                        activeTab={adminTab}
-                        onTabChange={setAdminTab}
-                    />
-                ) : null}
-
-                {loading ? (
-                    <div className="app-card-box">
-                        <p className="app-empty">جاري تحميل بيانات الفريق...</p>
-                    </div>
-                ) : admin && adminTab === 'pending' ? (
-                    <div className="app-card-box">
-                        <PendingPanel
-                            requests={pendingRequests}
-                            months={config.months}
-                            onApprove={handleApprovePending}
-                            onReject={handleRejectPending}
-                        />
-                    </div>
-                ) : admin && adminTab === 'roster' ? (
-                    <div className="app-card-box">
-                        <RosterManager
-                            boys={boys}
-                            onAdd={handleAddBoy}
-                            onRename={handleRenameBoy}
-                            onDelete={handleDeleteBoy}
-                        />
-                    </div>
-                ) : admin && adminTab === 'backup' ? (
-                    <div className="app-card-box">
-                        <BackupPanel onRestored={() => loadPayments(year)} />
-                    </div>
-                ) : (
-                    <div className={`app-workspace${mobileDetailOpen ? ' is-detail-open' : ''}`}>
-                        <BoyList
-                            boys={visibleBoys}
-                            totalBoys={boys.length}
-                            yearRecords={yearRecords}
-                            query={query}
-                            onQueryChange={setQuery}
-                            filter={filter}
-                            onFilterChange={setFilter}
-                            selectedBoy={activeBoy?.n ?? null}
-                            onSelect={(n) => {
-                                setSelectedBoy(n);
-                                setMobileDetailOpen(true);
-                            }}
-                            fee={config.fee}
-                            monthsCount={config.months.length}
+                    <>
+                        <AdminDashboard
+                            year={year}
+                            years={years}
+                            onYearChange={handleYearChange}
+                            onAddYear={handleAddYear}
+                            onDeleteYear={handleDeleteYear}
+                            collected={collected}
+                            outstanding={outstanding}
+                            paidMonths={paidMonths}
+                            totalMonths={boys.length * config.months.length}
+                            doneBoys={doneBoys}
+                            boysCount={boys.length}
+                            pendingCount={pendingRequests.length}
+                            activeTab={adminTab}
+                            onTabChange={setAdminTab}
                         />
 
-                        {activeBoy ? (
-                            <BoyDetail
-                                boy={activeBoy}
-                                paid={yearRecords[String(activeBoy.n)] ?? []}
-                                pending={yearPending[String(activeBoy.n)] ?? []}
-                                picked={picks[String(activeBoy.n)] ?? []}
-                                admin={admin}
-                                year={year}
-                                fee={config.fee}
-                                months={config.months}
-                                instapayUrl={config.instapayUrl}
-                                onToggle={(month) => handleToggleMonth(activeBoy.n, month)}
-                                onSubmitPending={(pickedMonths, note) =>
-                                    handleSubmitPending(activeBoy.n, pickedMonths, note)
-                                }
-                                onBack={() => setMobileDetailOpen(false)}
-                            />
+                        {loading ? (
+                            <div className="app-card-box">
+                                <p className="app-empty">جاري تحميل بيانات الفريق...</p>
+                            </div>
+                        ) : adminTab === 'pending' ? (
+                            <div className="app-card-box">
+                                <PendingPanel
+                                    requests={pendingRequests}
+                                    months={config.months}
+                                    onApprove={handleApprovePending}
+                                    onReject={handleRejectPending}
+                                />
+                            </div>
+                        ) : adminTab === 'roster' ? (
+                            <div className="app-card-box">
+                                <RosterManager
+                                    boys={boys}
+                                    onAdd={handleAddBoy}
+                                    onRename={handleRenameBoy}
+                                    onDelete={handleDeleteBoy}
+                                />
+                            </div>
+                        ) : adminTab === 'backup' ? (
+                            <div className="app-card-box">
+                                <BackupPanel onRestored={() => loadPayments(year)} />
+                            </div>
                         ) : (
-                            <section className="app-detail-panel">
-                                <p className="app-empty">اختر اسم الشبل من القائمة.</p>
-                            </section>
+                            <div className={`app-workspace${mobileDetailOpen ? ' is-detail-open' : ''}`}>
+                                <BoyList
+                                    boys={visibleBoys}
+                                    totalBoys={boys.length}
+                                    yearRecords={yearRecords}
+                                    query={query}
+                                    onQueryChange={setQuery}
+                                    filter={filter}
+                                    onFilterChange={setFilter}
+                                    selectedBoy={activeBoy?.n ?? null}
+                                    onSelect={(n) => {
+                                        setSelectedBoy(n);
+                                        setMobileDetailOpen(true);
+                                    }}
+                                    fee={config.fee}
+                                    monthsCount={config.months.length}
+                                />
+
+                                {activeBoy ? (
+                                    <BoyDetail
+                                        boy={activeBoy}
+                                        paid={yearRecords[String(activeBoy.n)] ?? []}
+                                        pending={yearPending[String(activeBoy.n)] ?? []}
+                                        picked={picks[String(activeBoy.n)] ?? []}
+                                        admin
+                                        year={year}
+                                        fee={config.fee}
+                                        months={config.months}
+                                        instapayUrl={config.instapayUrl}
+                                        onToggle={(month) => handleToggleMonth(activeBoy.n, month)}
+                                        onSubmitPending={(pickedMonths, note) =>
+                                            handleSubmitPending(activeBoy.n, pickedMonths, note)
+                                        }
+                                        onBack={() => setMobileDetailOpen(false)}
+                                    />
+                                ) : (
+                                    <section className="app-detail-panel">
+                                        <p className="app-empty">اختر اسم الشبل من القائمة.</p>
+                                    </section>
+                                )}
+                            </div>
                         )}
+                    </>
+                ) : parentStep === 'welcome' ? (
+                    <section className="app-welcome">
+                        <div className="app-welcome-card">
+                            <span className="app-welcome-emblem">
+                                <Stars size={42} />
+                            </span>
+                            <span className="app-welcome-tag">سنة {year}</span>
+                            <h2 className="app-welcome-title">
+                                اشتراكات <span className="app-highlight">فريق أشبال</span>
+                            </h2>
+                            <p className="app-welcome-desc">
+                                ابحث عن اسم الشبل، اختار الشهور اللي هتدفعها ({config.fee} جنيه في الشهر)، وحوّل
+                                مباشرة عبر إنستاباي.
+                            </p>
+                            <button
+                                type="button"
+                                className="app-welcome-cta"
+                                onClick={() => setParentStep('search')}
+                            >
+                                ادفع الاشتراكات ←
+                            </button>
+                        </div>
+                    </section>
+                ) : parentStep === 'search' ? (
+                    <section className="app-search-screen">
+                        <div className="app-search-card">
+                            <div className="app-search-head">
+                                <button
+                                    type="button"
+                                    className="app-back-btn is-always"
+                                    onClick={() => {
+                                        setParentStep('welcome');
+                                        setParentQuery('');
+                                    }}
+                                >
+                                    → الرئيسية
+                                </button>
+                                <span className="app-detail-kicker">سنة {year}</span>
+                            </div>
+
+                            <h2 className="app-search-title">ابحث عن اسم الشبل</h2>
+                            <input
+                                className="app-search is-lg"
+                                type="search"
+                                placeholder="اكتب اسم الشبل هنا..."
+                                aria-label="اكتب اسم الشبل"
+                                value={parentQuery}
+                                onChange={(e) => setParentQuery(e.target.value)}
+                                autoFocus
+                            />
+
+                            {loading ? (
+                                <p className="app-empty">جاري التحميل...</p>
+                            ) : normalize(parentQuery).length < 2 ? (
+                                <p className="app-search-hint">اكتب حرفين على الأقل من اسم الشبل عشان يظهرلك.</p>
+                            ) : parentMatches.length === 0 ? (
+                                <p className="app-empty">مفيش شبل بالاسم ده. تأكد من كتابة الاسم صح.</p>
+                            ) : (
+                                <div className="app-search-results">
+                                    {parentMatches.map((boy) => {
+                                        const paidCount = (yearRecords[String(boy.n)] ?? []).length;
+                                        const left = config.months.length - paidCount;
+                                        return (
+                                            <button
+                                                key={boy.n}
+                                                type="button"
+                                                className="app-row"
+                                                onClick={() => {
+                                                    setSelectedBoy(boy.n);
+                                                    setParentStep('detail');
+                                                }}
+                                            >
+                                                <span className="app-row-num">{boy.n}</span>
+                                                <span className="app-row-info">
+                                                    <strong className="app-row-name">{boy.name}</strong>
+                                                    <span className="app-row-sub">
+                                                        {paidCount} من {config.months.length} شهر
+                                                    </span>
+                                                </span>
+                                                <span className={`app-row-badge${left === 0 ? ' is-done' : ''}`}>
+                                                    {left === 0 ? 'مكتمل' : `باقي ${left * config.fee} ج`}
+                                                </span>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                        </div>
+                    </section>
+                ) : activeBoy ? (
+                    <div className="app-parent-detail">
+                        <BoyDetail
+                            boy={activeBoy}
+                            paid={yearRecords[String(activeBoy.n)] ?? []}
+                            pending={yearPending[String(activeBoy.n)] ?? []}
+                            picked={picks[String(activeBoy.n)] ?? []}
+                            admin={false}
+                            year={year}
+                            fee={config.fee}
+                            months={config.months}
+                            instapayUrl={config.instapayUrl}
+                            onToggle={(month) => handleToggleMonth(activeBoy.n, month)}
+                            onSubmitPending={(pickedMonths, note) =>
+                                handleSubmitPending(activeBoy.n, pickedMonths, note)
+                            }
+                            onBack={() => setParentStep('search')}
+                        />
                     </div>
-                )}
+                ) : null}
             </main>
 
             {showLogin && !admin ? (
