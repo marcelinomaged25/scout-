@@ -554,7 +554,7 @@ export default function App() {
                             <div className="app-welcome-photo-wrap">
                                 <img
                                     className="app-welcome-photo"
-                                    src="/images/team-27-cartoon.jpg"
+                                    src="/images/team-poster.jpg"
                                     alt="فريق أشبال 2027"
                                 />
                             </div>
