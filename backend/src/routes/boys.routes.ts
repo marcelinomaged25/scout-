@@ -1,7 +1,6 @@
 import { Router } from 'express';
-import { getDb } from '../db/connection.js';
+import { store } from '../db/store.js';
 import { requireAdmin } from '../middleware/auth.js';
-import type { Boy } from '../types/index.js';
 
 export const boysRouter = Router();
 
@@ -12,67 +11,71 @@ function sanitizeName(raw: unknown): string {
     return raw.replace(/[\u0000-\u001F\u007F]/g, '').replace(/\s+/g, ' ').trim();
 }
 
-boysRouter.get('/', (_req, res) => {
-    const db = getDb();
-    const rows = db
-        .prepare('SELECT number AS n, name FROM boys ORDER BY number ASC')
-        .all() as unknown as Boy[];
-    res.json({ boys: rows });
+boysRouter.get('/', async (_req, res, next) => {
+    try {
+        const boys = await store.listBoys();
+        res.json({ boys });
+    } catch (err) {
+        next(err);
+    }
 });
 
-boysRouter.post('/', requireAdmin, (req, res) => {
-    const name = sanitizeName(req.body?.name);
-    if (!name || name.length > MAX_NAME_LENGTH) {
-        res.status(400).json({ error: `اكتب اسم صحيح (بحد أقصى ${MAX_NAME_LENGTH} حرف).` });
-        return;
+boysRouter.post('/', requireAdmin, async (req, res, next) => {
+    try {
+        const name = sanitizeName(req.body?.name);
+        if (!name || name.length > MAX_NAME_LENGTH) {
+            res.status(400).json({ error: `اكتب اسم صحيح (بحد أقصى ${MAX_NAME_LENGTH} حرف).` });
+            return;
+        }
+        const boy = await store.addBoy(name);
+        res.status(201).json({ boy });
+    } catch (err) {
+        next(err);
     }
-
-    const db = getDb();
-    const maxRow = db.prepare('SELECT COALESCE(MAX(number), 0) AS maxNum FROM boys').get() as {
-        maxNum: number;
-    };
-    const nextNumber = maxRow.maxNum + 1;
-
-    db.prepare('INSERT INTO boys (number, name) VALUES (?, ?)').run(nextNumber, name);
-    res.status(201).json({ boy: { n: nextNumber, name } });
 });
 
-boysRouter.patch('/:number', requireAdmin, (req, res) => {
-    const boyNumber = Number(req.params.number);
-    const name = sanitizeName(req.body?.name);
+boysRouter.patch('/:number', requireAdmin, async (req, res, next) => {
+    try {
+        const boyNumber = Number(req.params.number);
+        const name = sanitizeName(req.body?.name);
 
-    if (!Number.isInteger(boyNumber) || boyNumber <= 0) {
-        res.status(400).json({ error: 'رقم الشبل غير صحيح.' });
-        return;
-    }
-    if (!name || name.length > MAX_NAME_LENGTH) {
-        res.status(400).json({ error: `اكتب اسم صحيح (بحد أقصى ${MAX_NAME_LENGTH} حرف).` });
-        return;
-    }
+        if (!Number.isInteger(boyNumber) || boyNumber <= 0) {
+            res.status(400).json({ error: 'رقم الشبل غير صحيح.' });
+            return;
+        }
+        if (!name || name.length > MAX_NAME_LENGTH) {
+            res.status(400).json({ error: `اكتب اسم صحيح (بحد أقصى ${MAX_NAME_LENGTH} حرف).` });
+            return;
+        }
 
-    const db = getDb();
-    const result = db.prepare('UPDATE boys SET name = ? WHERE number = ?').run(name, boyNumber);
-    if (result.changes === 0) {
-        res.status(404).json({ error: 'الشبل مش موجود.' });
-        return;
-    }
+        const boy = await store.renameBoy(boyNumber, name);
+        if (!boy) {
+            res.status(404).json({ error: 'الشبل مش موجود.' });
+            return;
+        }
 
-    res.json({ boy: { n: boyNumber, name } });
+        res.json({ boy });
+    } catch (err) {
+        next(err);
+    }
 });
 
-boysRouter.delete('/:number', requireAdmin, (req, res) => {
-    const boyNumber = Number(req.params.number);
-    if (!Number.isInteger(boyNumber) || boyNumber <= 0) {
-        res.status(400).json({ error: 'رقم الشبل غير صحيح.' });
-        return;
-    }
+boysRouter.delete('/:number', requireAdmin, async (req, res, next) => {
+    try {
+        const boyNumber = Number(req.params.number);
+        if (!Number.isInteger(boyNumber) || boyNumber <= 0) {
+            res.status(400).json({ error: 'رقم الشبل غير صحيح.' });
+            return;
+        }
 
-    const db = getDb();
-    const result = db.prepare('DELETE FROM boys WHERE number = ?').run(boyNumber);
-    if (result.changes === 0) {
-        res.status(404).json({ error: 'الشبل مش موجود.' });
-        return;
-    }
+        const deleted = await store.deleteBoy(boyNumber);
+        if (!deleted) {
+            res.status(404).json({ error: 'الشبل مش موجود.' });
+            return;
+        }
 
-    res.json({ deleted: boyNumber });
+        res.json({ deleted: boyNumber });
+    } catch (err) {
+        next(err);
+    }
 });

@@ -25,7 +25,7 @@ export const MONTHS = [
 export const MIN_YEAR = 2027;
 export const MAX_YEAR = 2100;
 
-const isProduction = process.env.NODE_ENV === 'production';
+const isProduction = process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL);
 const defaultSecret = 'shabbal-local-dev-secret-change-in-prod';
 const tokenSecret = process.env.TOKEN_SECRET ?? defaultSecret;
 
@@ -40,6 +40,7 @@ const corsOrigins = (process.env.CORS_ORIGIN ?? 'http://localhost:5173')
 
 export const config = {
     isProduction,
+    isVercel: Boolean(process.env.VERCEL),
     port: Number(process.env.PORT ?? 4000),
     fee: Number(process.env.MONTHLY_FEE ?? 15),
     months: MONTHS,
@@ -48,6 +49,9 @@ export const config = {
     adminCode: process.env.ADMIN_CODE ?? '4420',
     tokenSecret,
     corsOrigins,
+    supabaseUrl: (process.env.SUPABASE_URL ?? '').replace(/\/+$/, ''),
+    supabaseKey: process.env.SUPABASE_ANON_KEY ?? '',
+    supabaseApiSecret: process.env.SUPABASE_API_SECRET ?? '',
     dbPath: process.env.DB_PATH
         ? path.resolve(rootDir, process.env.DB_PATH)
         : path.join(rootDir, 'database', 'shabbal.db'),

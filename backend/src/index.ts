@@ -1,11 +1,8 @@
 import cors from 'cors';
 import express from 'express';
 import { config } from './config.js';
-import { getDb } from './db/connection.js';
+import { useSupabase } from './db/store.js';
 import { apiRouter } from './routes/index.js';
-
-// Initialize SQLite database & run schema/seed on startup
-getDb();
 
 const app = express();
 
@@ -28,7 +25,12 @@ app.use((_req, res, next) => {
 app.use(
     cors({
         origin(origin, callback) {
-            if (!origin || config.corsOrigins.includes('*') || config.corsOrigins.includes(origin)) {
+            if (
+                !origin ||
+                config.isVercel ||
+                config.corsOrigins.includes('*') ||
+                config.corsOrigins.includes(origin)
+            ) {
                 callback(null, true);
                 return;
             }
@@ -52,7 +54,15 @@ app.use((err: unknown, _req: express.Request, res: express.Response, _next: expr
     res.status(500).json({ error: 'حصل خطأ في السيرفر.' });
 });
 
-app.listen(config.port, () => {
-    console.log(`Scout API running on http://localhost:${config.port}`);
-    console.log(`SQLite database: ${config.dbPath}`);
-});
+if (!config.isVercel) {
+    if (!useSupabase()) {
+        const { getDb } = await import('./db/connection.js');
+        getDb();
+    }
+    app.listen(config.port, () => {
+        console.log(`Scout API running on http://localhost:${config.port}`);
+        console.log(`Storage: ${useSupabase() ? 'Supabase Postgres' : `SQLite (${config.dbPath})`}`);
+    });
+}
+
+export default app;

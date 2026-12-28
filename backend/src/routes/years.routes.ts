@@ -1,68 +1,57 @@
 import { Router } from 'express';
-import { getDb } from '../db/connection.js';
+import { MAX_YEAR, MIN_YEAR } from '../config.js';
+import { store } from '../db/store.js';
 import { requireAdmin } from '../middleware/auth.js';
 
 export const yearsRouter = Router();
 
-const MIN_YEAR = 2027;
-const MAX_YEAR = 2100;
-
-function listYears(): string[] {
-    const db = getDb();
-    const rows = db.prepare('SELECT year FROM years ORDER BY year ASC').all() as Array<{ year: number }>;
-    return rows.map((r) => String(r.year));
-}
-
-yearsRouter.get('/', (_req, res) => {
-    res.json({ years: listYears() });
-});
-
-yearsRouter.post('/', requireAdmin, (req, res) => {
-    const yearNum = Number(req.body?.year);
-    if (!Number.isInteger(yearNum) || yearNum < MIN_YEAR || yearNum > MAX_YEAR) {
-        res.status(400).json({ error: `السنة لازم تكون رقم صحيح بداية من ${MIN_YEAR}.` });
-        return;
-    }
-
-    const db = getDb();
-    const existing = db.prepare('SELECT year FROM years WHERE year = ?').get(yearNum);
-    if (existing) {
-        res.status(409).json({ error: `سنة ${yearNum} موجودة بالفعل.` });
-        return;
-    }
-
-    db.prepare('INSERT INTO years (year) VALUES (?)').run(yearNum);
-    res.status(201).json({ year: String(yearNum), years: listYears() });
-});
-
-yearsRouter.delete('/:year', requireAdmin, (req, res) => {
-    const yearNum = Number(req.params.year);
-    if (!Number.isInteger(yearNum)) {
-        res.status(400).json({ error: 'السنة غير صالحة.' });
-        return;
-    }
-
-    const current = listYears();
-    if (!current.includes(String(yearNum))) {
-        res.status(404).json({ error: 'السنة غير موجودة.' });
-        return;
-    }
-
-    if (current.length <= 1) {
-        res.status(400).json({ error: 'لازم يكون في سنة واحدة على الأقل.' });
-        return;
-    }
-
-    const db = getDb();
-    db.exec('BEGIN');
+yearsRouter.get('/', async (_req, res, next) => {
     try {
-        db.prepare('DELETE FROM payments WHERE year = ?').run(yearNum);
-        db.prepare('DELETE FROM years WHERE year = ?').run(yearNum);
-        db.exec('COMMIT');
+        const years = await store.listYears();
+        res.json({ years });
     } catch (err) {
-        db.exec('ROLLBACK');
-        throw err;
+        next(err);
     }
+});
 
-    res.json({ deleted: String(yearNum), years: listYears() });
+yearsRouter.post('/', requireAdmin, async (req, res, next) => {
+    try {
+        const yearNum = Number(req.body?.year);
+        if (!Number.isInteger(yearNum) || yearNum < MIN_YEAR || yearNum > MAX_YEAR) {
+            res.status(400).json({ error: `السنة لازم تكون رقم صحيح بداية من ${MIN_YEAR}.` });
+            return;
+        }
+        const years = await store.addYear(yearNum);
+        res.status(201).json({ year: String(yearNum), years });
+    } catch (err) {
+        if (err instanceof Error && (err.message === 'DUPLICATE_YEAR' || err.message.includes('duplicate key'))) {
+            res.status(409).json({ error: 'السنة موجودة بالفعل.' });
+            return;
+        }
+        next(err);
+    }
+});
+
+yearsRouter.delete('/:year', requireAdmin, async (req, res, next) => {
+    try {
+        const yearStr = String(req.params.year ?? '');
+        if (!/^\d{4}$/.test(yearStr)) {
+            res.status(400).json({ error: 'السنة غير صالحة.' });
+            return;
+        }
+        const years = await store.deleteYear(yearStr);
+        res.json({ deleted: yearStr, years });
+    } catch (err) {
+        if (err instanceof Error) {
+            if (err.message === 'MIN_ONE_YEAR' || err.message.includes('At least one year')) {
+                res.status(400).json({ error: 'لازم يكون في سنة واحدة على الأقل.' });
+                return;
+            }
+            if (err.message === 'YEAR_NOT_FOUND' || err.message.includes('Year not found')) {
+                res.status(404).json({ error: 'السنة غير موجودة.' });
+                return;
+            }
+        }
+        next(err);
+    }
 });
