@@ -301,7 +301,7 @@ export default function App() {
                         }}
                     >
                         <span className="app-brand-icon">
-                            <Stars size={24} />
+                            <Stars size={42} />
                         </span>
                         <div>
                             <h1 className="app-brand-title">فريق أشبال</h1>
@@ -443,24 +443,36 @@ export default function App() {
                 ) : parentStep === 'welcome' ? (
                     <section className="app-welcome">
                         <div className="app-welcome-card">
-                            <span className="app-welcome-emblem">
-                                <Stars size={42} />
-                            </span>
-                            <span className="app-welcome-tag">سنة {year}</span>
-                            <h2 className="app-welcome-title">
-                                اشتراكات <span className="app-highlight">فريق أشبال</span>
-                            </h2>
-                            <p className="app-welcome-desc">
-                                ابحث عن اسم الشبل، اختار الشهور اللي هتدفعها ({config.fee} جنيه في الشهر)، وحوّل
-                                مباشرة عبر إنستاباي.
-                            </p>
-                            <button
-                                type="button"
-                                className="app-welcome-cta"
-                                onClick={() => setParentStep('search')}
-                            >
-                                ادفع الاشتراكات ←
-                            </button>
+                            <div className="app-welcome-content">
+                                <div className="app-welcome-meta">
+                                    <span className="app-welcome-emblem">
+                                        <Stars size={48} />
+                                    </span>
+                                    <span className="app-welcome-tag">سنة {year}</span>
+                                </div>
+                                <h2 className="app-welcome-title">
+                                    اشتراكات <span className="app-highlight">فريق أشبال</span>
+                                </h2>
+                                <p className="app-welcome-desc">
+                                    ابحث عن اسم الشبل، اختار الشهور اللي هتدفعها ({config.fee} جنيه في الشهر)، وحوّل
+                                    مباشرة عبر إنستاباي.
+                                </p>
+                                <button
+                                    type="button"
+                                    className="app-welcome-cta"
+                                    onClick={() => setParentStep('search')}
+                                >
+                                    ادفع الاشتراكات ←
+                                </button>
+                            </div>
+
+                            <div className="app-welcome-photo-wrap">
+                                <img
+                                    className="app-welcome-photo"
+                                    src="/images/team-27.jpg"
+                                    alt="فريق أشبال 2027"
+                                />
+                            </div>
                         </div>
                     </section>
                 ) : parentStep === 'search' ? (
