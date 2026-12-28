@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { store } from '../db/store.js';
-import { requireAdmin } from '../middleware/auth.js';
+import { extractBearerToken, requireAdmin, verifyAdminToken } from '../middleware/auth.js';
 
 export const boysRouter = Router();
 
@@ -11,9 +11,10 @@ function sanitizeName(raw: unknown): string {
     return raw.replace(/[\u0000-\u001F\u007F]/g, '').replace(/\s+/g, ' ').trim();
 }
 
-boysRouter.get('/', async (_req, res, next) => {
+boysRouter.get('/', async (req, res, next) => {
     try {
-        const boys = await store.listBoys();
+        const isAdmin = verifyAdminToken(extractBearerToken(req));
+        const boys = await store.listBoys(isAdmin);
         res.json({ boys });
     } catch (err) {
         next(err);

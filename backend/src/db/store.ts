@@ -50,16 +50,46 @@ async function getLocalDb() {
 }
 
 export const store = {
-    async listBoys(): Promise<Boy[]> {
+    async listBoys(includePhones = false): Promise<Boy[]> {
         if (useSupabase()) {
-            const rows = await sbRest<Array<{ number: number; full_name: string }>>(
-                'boys?select=number,full_name&active=eq.true&order=number.asc',
+            const cols = includePhones
+                ? 'number,full_name,avatar_url,phone1,phone2'
+                : 'number,full_name,avatar_url';
+            const rows = await sbRest<
+                Array<{
+                    number: number;
+                    full_name: string;
+                    avatar_url?: string | null;
+                    phone1?: string | null;
+                    phone2?: string | null;
+                }>
+            >(`boys?select=${cols}&active=eq.true&order=number.asc`);
+            return rows.map((r) =>
+                includePhones
+                    ? {
+                          n: r.number,
+                          name: r.full_name,
+                          avatarUrl: r.avatar_url ?? null,
+                          phone1: r.phone1 ?? null,
+                          phone2: r.phone2 ?? null,
+                      }
+                    : {
+                          n: r.number,
+                          name: r.full_name,
+                          avatarUrl: r.avatar_url ?? null,
+                      },
             );
-            return rows.map((r) => ({ n: r.number, name: r.full_name }));
         }
         const db = await getLocalDb();
+        if (includePhones) {
+            return db
+                .prepare(
+                    'SELECT number AS n, name, avatar_url AS avatarUrl, phone1, phone2 FROM boys ORDER BY number ASC',
+                )
+                .all() as unknown as Boy[];
+        }
         return db
-            .prepare('SELECT number AS n, name FROM boys ORDER BY number ASC')
+            .prepare('SELECT number AS n, name, avatar_url AS avatarUrl FROM boys ORDER BY number ASC')
             .all() as unknown as Boy[];
     },
 

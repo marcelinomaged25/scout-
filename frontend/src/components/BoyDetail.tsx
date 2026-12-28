@@ -15,6 +15,7 @@ export function BoyDetail({
     months,
     instapayUrl,
     whatsappUrl,
+    whatsappUrl2,
     onToggle,
     onPickMonths,
     onSubmitPending,
@@ -30,6 +31,7 @@ export function BoyDetail({
     months: string[];
     instapayUrl: string;
     whatsappUrl?: string;
+    whatsappUrl2?: string;
     onToggle: (month: number) => void;
     onPickMonths?: (months: number[]) => void;
     onSubmitPending: (pickedMonths: number[], note: string, receiptDataUrl?: string) => Promise<void>;
@@ -93,11 +95,16 @@ export function BoyDetail({
             </button>
 
             <div className="app-detail-head">
-                <div>
-                    <span className="app-detail-kicker">
-                        شبل رقم {boy.n} • سنة {year}
-                    </span>
-                    <h2 className="app-detail-name">{boy.name}</h2>
+                <div className="app-detail-identity">
+                    {boy.avatarUrl ? (
+                        <img className="app-detail-avatar" src={boy.avatarUrl} alt={boy.name} />
+                    ) : null}
+                    <div>
+                        <span className="app-detail-kicker">
+                            شبل رقم {boy.n} • سنة {year}
+                        </span>
+                        <h2 className="app-detail-name">{boy.name}</h2>
+                    </div>
                 </div>
                 <div className="app-detail-stats">
                     <div className="app-mini-stat">
@@ -116,8 +123,20 @@ export function BoyDetail({
                             href={whatsappUrl}
                             target="_blank"
                             rel="noreferrer"
+                            title={boy.phone1 ?? undefined}
                         >
-                            تذكير واتساب
+                            {whatsappUrl2 ? 'واتساب 1' : 'تذكير واتساب'}
+                        </a>
+                    ) : null}
+                    {admin && left > 0 && whatsappUrl2 ? (
+                        <a
+                            className="app-btn-whatsapp"
+                            href={whatsappUrl2}
+                            target="_blank"
+                            rel="noreferrer"
+                            title={boy.phone2 ?? undefined}
+                        >
+                            واتساب 2
                         </a>
                     ) : null}
                 </div>

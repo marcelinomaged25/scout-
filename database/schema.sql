@@ -6,6 +6,9 @@ CREATE TABLE IF NOT EXISTS boys (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     number INTEGER NOT NULL UNIQUE,
     name TEXT NOT NULL,
+    phone1 TEXT,
+    phone2 TEXT,
+    avatar_url TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 

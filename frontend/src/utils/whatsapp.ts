@@ -1,4 +1,4 @@
-import { money } from './format';
+import { money, monthsPhrase } from './format';
 
 export interface BuildWhatsAppReminderParams {
     boyName: string;
@@ -7,6 +7,16 @@ export interface BuildWhatsAppReminderParams {
     months: string[];
     fee: number;
     siteUrl: string;
+    phone?: string | null;
+}
+
+function toWhatsAppPhone(raw?: string | null): string {
+    if (!raw) return '';
+    const digits = raw.replace(/\D/g, '');
+    if (!digits) return '';
+    if (digits.startsWith('01') && digits.length === 11) return `2${digits}`;
+    if (digits.startsWith('20') && digits.length === 12) return digits;
+    return digits;
 }
 
 export function buildWhatsAppReminderUrl({
@@ -16,27 +26,47 @@ export function buildWhatsAppReminderUrl({
     months,
     fee,
     siteUrl,
+    phone,
 }: BuildWhatsAppReminderParams): string {
     const paidSet = new Set(paidMonths);
-    const unpaidIndices = months
-        .map((_, index) => index)
-        .filter((index) => !paidSet.has(index));
+    const unpaidIndices: number[] = [];
 
-    const unpaidCount = unpaidIndices.length;
-    const trimmedUrl = siteUrl.trim();
-
-    let message: string;
-    if (unpaidCount === 0) {
-        message = `سلام ونعمة، نشكركم على سداد اشتراك الشبل ${boyName} لسنة ${year} بالكامل (فريق أشبال). يمكنك المتابعة من هنا: ${trimmedUrl}`;
-    } else {
-        const remainingAmount = unpaidCount * fee;
-        const unpaidList = unpaidIndices
-            .map((index) => months[index] ?? '')
-            .filter(Boolean)
-            .join('، ');
-
-        message = `سلام ونعمة، تذكير باشتراك الشبل ${boyName} لسنة ${year} (فريق أشبال). المتبقي ${money(remainingAmount)} عن ${unpaidCount} شهر (${unpaidList}). يمكنك المتابعة والتحويل مباشرة من هنا: ${trimmedUrl}`;
+    for (let i = 0; i < months.length; i += 1) {
+        if (!paidSet.has(i)) {
+            unpaidIndices.push(i);
+        }
     }
 
-    return `https://wa.me/?text=${encodeURIComponent(message)}`;
+    const unpaidCount = unpaidIndices.length;
+    const message =
+        unpaidCount === 0
+            ? `سلام ونعمة، نشكركم على سداد اشتراك الشبل ${boyName} لسنة ${year} بالكامل (فريق أشبال). ${siteUrl}`
+            : `سلام ونعمة، تذكير باشتراك الشبل ${boyName} لسنة ${year} (فريق أشبال). المتبقي ${money(unpaidCount * fee)} عن ${unpaidCount} شهر (${monthsPhrase(unpaidIndices, months)}). يمكنك المتابعة والتحويل مباشرة من هنا: ${siteUrl}`;
+
+    const intlPhone = toWhatsAppPhone(phone);
+    return `https://wa.me/${intlPhone}?text=${encodeURIComponent(message)}`;
+}
+
+export function buildPeriodWhatsAppUrl({
+    boyName,
+    year,
+    dueMonths,
+    months,
+    fee,
+    siteUrl,
+    phone,
+}: {
+    boyName: string;
+    year: string;
+    dueMonths: number[];
+    months: string[];
+    fee: number;
+    siteUrl: string;
+    phone?: string | null;
+}): string {
+    const amount = money(dueMonths.length * fee);
+    const phrase = monthsPhrase(dueMonths, months);
+    const message = `سلام ونعمة، تذكير باشتراك الشبل ${boyName} (فريق أشبال): مطلوب ${amount} عن ${phrase} ${year}. يمكنك المتابعة والتحويل مباشرة عبر إنستاباي من هنا: ${siteUrl}`;
+    const intlPhone = toWhatsAppPhone(phone);
+    return `https://wa.me/${intlPhone}?text=${encodeURIComponent(message)}`;
 }

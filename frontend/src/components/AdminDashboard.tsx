@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { money } from '../utils/format';
 
-export type AdminTab = 'payments' | 'pending' | 'roster' | 'backup';
+export type AdminTab = 'payments' | 'reminders' | 'pending' | 'roster' | 'backup';
 
 export function AdminDashboard({
     year,
@@ -16,6 +16,7 @@ export function AdminDashboard({
     doneBoys,
     boysCount,
     pendingCount,
+    remindersCount,
     activeTab,
     onTabChange,
 }: {
@@ -31,6 +32,7 @@ export function AdminDashboard({
     doneBoys: number;
     boysCount: number;
     pendingCount: number;
+    remindersCount: number;
     activeTab: AdminTab;
     onTabChange: (tab: AdminTab) => void;
 }) {
@@ -121,6 +123,10 @@ export function AdminDashboard({
                 <div className="app-admin-tabs" role="tablist">
                     {[
                         { id: 'payments' as const, label: 'تسجيل الدفع' },
+                        {
+                            id: 'reminders' as const,
+                            label: remindersCount > 0 ? `التنبيهات (${remindersCount})` : 'التنبيهات',
+                        },
                         {
                             id: 'pending' as const,
                             label: pendingCount > 0 ? `طلبات التأكيد (${pendingCount})` : 'طلبات التأكيد',

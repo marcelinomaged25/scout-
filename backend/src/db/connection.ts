@@ -21,6 +21,18 @@ export function getDb(): DatabaseSync {
     db.exec(schemaSql);
 
     // Safe migration for existing local SQLite databases
+    const boyCols = db.prepare('PRAGMA table_info(boys)').all() as Array<{ name: string }>;
+    const boyColNames = new Set(boyCols.map((c) => c.name));
+    if (!boyColNames.has('phone1')) {
+        db.exec('ALTER TABLE boys ADD COLUMN phone1 TEXT');
+    }
+    if (!boyColNames.has('phone2')) {
+        db.exec('ALTER TABLE boys ADD COLUMN phone2 TEXT');
+    }
+    if (!boyColNames.has('avatar_url')) {
+        db.exec('ALTER TABLE boys ADD COLUMN avatar_url TEXT');
+    }
+
     const cols = db.prepare('PRAGMA table_info(payments)').all() as Array<{ name: string }>;
     const colNames = new Set(cols.map((c) => c.name));
     if (!colNames.has('status')) {

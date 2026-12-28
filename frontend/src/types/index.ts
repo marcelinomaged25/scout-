@@ -1,6 +1,9 @@
 export interface Boy {
     n: number;
     name: string;
+    avatarUrl?: string | null;
+    phone1?: string | null;
+    phone2?: string | null;
 }
 
 export type YearRecords = Record<string, number[]>;

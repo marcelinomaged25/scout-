@@ -6,6 +6,7 @@ import { BoyDetail } from './components/BoyDetail';
 import { BoyList } from './components/BoyList';
 import { LoginDialog } from './components/LoginDialog';
 import { PendingPanel } from './components/PendingPanel';
+import { RemindersPanel, type ReminderInterval } from './components/RemindersPanel';
 import { RosterManager } from './components/RosterManager';
 import { Stars } from './components/Stars';
 import type { AppConfig, Boy, PendingRequest, YearRecords } from './types';
@@ -44,6 +45,8 @@ export default function App() {
     const [query, setQuery] = useState('');
     const [filter, setFilter] = useState('all');
     const [unpaidMonth, setUnpaidMonth] = useState<number | null>(null);
+    const [reminderInterval, setReminderInterval] = useState<ReminderInterval>(1);
+    const [reminderPeriod, setReminderPeriod] = useState<number>(0);
     const [selectedBoy, setSelectedBoy] = useState<number | null>(null);
     const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
     const [picks, setPicks] = useState<Record<string, number[]>>({});
@@ -148,7 +151,8 @@ export default function App() {
             setAdmin(true);
             setAdminTab('payments');
             setShowLogin(false);
-            await loadPendingRequests();
+            const [boysRes] = await Promise.all([api.getBoys(), loadPendingRequests()]);
+            setBoys(boysRes.boys);
         },
         [loadPendingRequests],
     );
@@ -158,6 +162,7 @@ export default function App() {
         setAdmin(false);
         setAdminTab('payments');
         setPendingRequests([]);
+        setBoys((prev) => prev.map(({ n, name, avatarUrl }) => ({ n, name, avatarUrl })));
         setParentStep('welcome');
         setParentQuery('');
     }, []);
@@ -304,6 +309,17 @@ export default function App() {
         (boy) => (yearRecords[String(boy.n)] ?? []).length >= config.months.length,
     ).length;
 
+    const remindersCount = useMemo(() => {
+        const targetMonths =
+            reminderInterval === 1
+                ? [Math.max(0, Math.min(config.months.length - 1, reminderPeriod))]
+                : [reminderPeriod * 3, reminderPeriod * 3 + 1, reminderPeriod * 3 + 2];
+        return boys.filter((boy) => {
+            const paid = yearRecords[String(boy.n)] ?? [];
+            return targetMonths.some((m) => !paid.includes(m));
+        }).length;
+    }, [boys, yearRecords, reminderInterval, reminderPeriod, config.months.length]);
+
     const activeBoy =
         (selectedBoy !== null ? boys.find((b) => b.n === selectedBoy) : null) ?? visibleBoys[0] ?? null;
 
@@ -387,6 +403,7 @@ export default function App() {
                             doneBoys={doneBoys}
                             boysCount={boys.length}
                             pendingCount={pendingRequests.length}
+                            remindersCount={remindersCount}
                             activeTab={adminTab}
                             onTabChange={setAdminTab}
                         />
@@ -394,6 +411,20 @@ export default function App() {
                         {loading ? (
                             <div className="app-card-box">
                                 <p className="app-empty">جاري تحميل بيانات الفريق...</p>
+                            </div>
+                        ) : adminTab === 'reminders' ? (
+                            <div className="app-card-box">
+                                <RemindersPanel
+                                    boys={boys}
+                                    year={year}
+                                    yearRecords={yearRecords}
+                                    months={config.months}
+                                    fee={config.fee}
+                                    interval={reminderInterval}
+                                    onIntervalChange={setReminderInterval}
+                                    periodIndex={reminderPeriod}
+                                    onPeriodIndexChange={setReminderPeriod}
+                                />
                             </div>
                         ) : adminTab === 'pending' ? (
                             <div className="app-card-box">
@@ -466,7 +497,21 @@ export default function App() {
                                             months: config.months,
                                             fee: config.fee,
                                             siteUrl: window.location.origin,
+                                            phone: activeBoy.phone1,
                                         })}
+                                        whatsappUrl2={
+                                            activeBoy.phone2
+                                                ? buildWhatsAppReminderUrl({
+                                                      boyName: activeBoy.name,
+                                                      year,
+                                                      paidMonths: yearRecords[String(activeBoy.n)] ?? [],
+                                                      months: config.months,
+                                                      fee: config.fee,
+                                                      siteUrl: window.location.origin,
+                                                      phone: activeBoy.phone2,
+                                                  })
+                                                : undefined
+                                        }
                                         onToggle={(month) => handleToggleMonth(activeBoy.n, month)}
                                         onSubmitPending={(pickedMonths, note, receiptDataUrl) =>
                                             handleSubmitPending(activeBoy.n, pickedMonths, note, receiptDataUrl)
@@ -568,6 +613,14 @@ export default function App() {
                                                 }}
                                             >
                                                 <span className="app-row-num">{boy.n}</span>
+                                                {boy.avatarUrl ? (
+                                                    <img
+                                                        className="app-row-avatar"
+                                                        src={boy.avatarUrl}
+                                                        alt={boy.name}
+                                                        loading="lazy"
+                                                    />
+                                                ) : null}
                                                 <span className="app-row-info">
                                                     <strong className="app-row-name">{boy.name}</strong>
                                                     <span className="app-row-sub">

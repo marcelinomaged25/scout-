@@ -119,6 +119,14 @@ export function BoyList({
                                 onClick={() => onSelect(boy.n)}
                             >
                                 <span className="app-row-num">{boy.n}</span>
+                                {boy.avatarUrl ? (
+                                    <img
+                                        className="app-row-avatar"
+                                        src={boy.avatarUrl}
+                                        alt={boy.name}
+                                        loading="lazy"
+                                    />
+                                ) : null}
                                 <span className="app-row-info">
                                     <strong className="app-row-name">{boy.name}</strong>
                                     <span className="app-row-sub">
