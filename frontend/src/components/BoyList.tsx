@@ -37,7 +37,7 @@ export function BoyList({
                 <input
                     className="app-search"
                     type="search"
-                    placeholder={`ابحث في ${totalBoys} شبل...`}
+                    placeholder={`ابحث بالاسم أو الرقم (${totalBoys} شبل)...`}
                     aria-label="ابحث باسم الشبل"
                     value={query}
                     onChange={(e) => onQueryChange(e.target.value)}

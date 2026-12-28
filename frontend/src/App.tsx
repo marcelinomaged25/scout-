@@ -9,7 +9,7 @@ import { PendingPanel } from './components/PendingPanel';
 import { RosterManager } from './components/RosterManager';
 import { Stars } from './components/Stars';
 import type { AppConfig, Boy, PendingRequest, YearRecords } from './types';
-import { DEFAULT_MONTHS, normalize } from './utils/format';
+import { DEFAULT_MONTHS, matchesBoy, normalize } from './utils/format';
 
 type ParentStep = 'welcome' | 'search' | 'detail';
 
@@ -263,15 +263,17 @@ export default function App() {
             if (filter === 'due' && paidCount >= config.months.length) return false;
             if (filter === 'done' && paidCount < config.months.length) return false;
             if (!q) return true;
-            return normalize(boy.name).includes(q);
+            return matchesBoy(boy, q);
         });
     }, [query, filter, yearRecords, boys, config.months.length]);
 
+    const parentQueryClean = normalize(parentQuery);
+    const parentCanSearch = /^\d+$/.test(parentQueryClean) || parentQueryClean.length >= 2;
+
     const parentMatches = useMemo(() => {
-        const q = normalize(parentQuery);
-        if (q.length < 2) return [];
-        return boys.filter((boy) => normalize(boy.name).includes(q));
-    }, [parentQuery, boys]);
+        if (!parentCanSearch) return [];
+        return boys.filter((boy) => matchesBoy(boy, parentQueryClean));
+    }, [parentCanSearch, parentQueryClean, boys]);
 
     const paidMonths = useMemo(
         () => boys.reduce((sum, boy) => sum + (yearRecords[String(boy.n)] ?? []).length, 0),
@@ -492,12 +494,12 @@ export default function App() {
                                 <span className="app-detail-kicker">سنة {year}</span>
                             </div>
 
-                            <h2 className="app-search-title">ابحث عن اسم الشبل</h2>
+                            <h2 className="app-search-title">ابحث باسم الشبل أو رقمه</h2>
                             <input
                                 className="app-search is-lg"
                                 type="search"
-                                placeholder="اكتب اسم الشبل هنا..."
-                                aria-label="اكتب اسم الشبل"
+                                placeholder="اكتب اسم الشبل أو رقمه (مثلاً: ابانوب أو 1)..."
+                                aria-label="اكتب اسم الشبل أو رقمه"
                                 value={parentQuery}
                                 onChange={(e) => setParentQuery(e.target.value)}
                                 autoFocus
@@ -505,8 +507,10 @@ export default function App() {
 
                             {loading ? (
                                 <p className="app-empty">جاري التحميل...</p>
-                            ) : normalize(parentQuery).length < 2 ? (
-                                <p className="app-search-hint">اكتب حرفين على الأقل من اسم الشبل عشان يظهرلك.</p>
+                            ) : !parentCanSearch ? (
+                                <p className="app-search-hint">
+                                    اكتب حرفين على الأقل من اسم الشبل (أو اسم الأب) أو اكتب رقمه عشان يظهرلك.
+                                </p>
                             ) : parentMatches.length === 0 ? (
                                 <p className="app-empty">مفيش شبل بالاسم ده. تأكد من كتابة الاسم صح.</p>
                             ) : (

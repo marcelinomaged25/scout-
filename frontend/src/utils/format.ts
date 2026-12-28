@@ -21,8 +21,20 @@ export const normalize = (value: string) =>
         .replace(/ئ/g, 'ي')
         .replace(/ؤ/g, 'و')
         .replace(/ة/g, 'ه')
+        .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
         .replace(/\s+/g, ' ')
         .trim();
+
+export function matchesBoy(boy: { n: number; name: string }, rawQuery: string): boolean {
+    const q = normalize(rawQuery);
+    if (!q) return false;
+    if (/^\d+$/.test(q)) {
+        return String(boy.n) === q;
+    }
+    const hay = normalize(boy.name);
+    const tokens = q.split(' ').filter(Boolean);
+    return tokens.every((token) => hay.includes(token));
+}
 
 export const money = (value: number) => `${value.toLocaleString('en-US')} جنيه`;
 
