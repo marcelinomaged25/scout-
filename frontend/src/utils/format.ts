@@ -64,3 +64,23 @@ export function getOpenMonthsCount(year: string, now: Date = new Date()): number
     if (targetYear === currentYear) return Math.min(12, Math.max(1, now.getMonth() + 1));
     return 1;
 }
+
+/**
+ * Total due/selected months scope:
+ * open months (0..openCount-1) PLUS any advance months (>= openCount) that are paid or currently picked.
+ */
+export function getDueScopeCount(
+    openCount: number,
+    paid: number[],
+    picked: number[] = [],
+    maxMonths = 12,
+): number {
+    const advanceSet = new Set<number>();
+    for (const m of paid) {
+        if (m >= openCount && m < maxMonths) advanceSet.add(m);
+    }
+    for (const m of picked) {
+        if (m >= openCount && m < maxMonths) advanceSet.add(m);
+    }
+    return Math.min(maxMonths, openCount + advanceSet.size);
+}

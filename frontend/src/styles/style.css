@@ -1389,6 +1389,89 @@ select:focus-visible {
     border-style: solid;
 }
 
+/* ---------- Circular / Rounded Neo-Brutalist Geometry ---------- */
+
+.app-brand-icon,
+.app-welcome-emblem,
+.app-row-avatar,
+.app-detail-avatar,
+.app-avatar-fallback,
+.app-modal-close,
+.app-receipt-remove {
+    border-radius: 50%;
+}
+
+.app-header-btn,
+.app-year-dropdown,
+.app-year-chip,
+.app-year-add,
+.app-pill,
+.app-row-badge,
+.app-detail-kicker,
+.app-welcome-tag,
+.app-welcome-cta,
+.app-back-btn,
+.app-search,
+.app-input,
+.app-input-sm,
+.app-month-filter,
+.app-pay-btn,
+.app-btn-confirm,
+.app-btn-primary,
+.app-btn-danger,
+.app-btn-ghost,
+.app-btn-approve,
+.app-btn-whatsapp,
+.app-quick-btn,
+.app-more-months-btn,
+.app-receipt-label,
+.app-receipt-thumb-link,
+.app-progress-track,
+.app-progress-fill {
+    border-radius: 999px;
+}
+
+.app-year-chip {
+    overflow: hidden;
+}
+
+.app-welcome-card,
+.app-welcome-photo-wrap,
+.app-search-card,
+.app-search-results,
+.app-list-panel,
+.app-detail-panel,
+.app-admin,
+.app-card-box,
+.app-modal {
+    border-radius: 26px;
+}
+
+.app-search-results,
+.app-list-panel,
+.app-welcome-photo-wrap {
+    overflow: hidden;
+}
+
+.app-month,
+.app-mini-stat,
+.app-kpi,
+.app-pay-bar,
+.app-pending-card,
+.app-reminder-banner,
+.app-roster-item,
+.app-year-action,
+.app-done-box,
+.app-alert,
+.app-search-hint,
+.app-receipt-preview {
+    border-radius: 18px;
+}
+
+.app-receipt-thumb {
+    border-radius: 12px;
+}
+
 .app-pay-info {
     display: flex;
     flex-direction: column;

@@ -11,7 +11,7 @@ import { RosterManager } from './components/RosterManager';
 import { Stars } from './components/Stars';
 import type { AppConfig, Boy, PendingRequest, YearRecords } from './types';
 import { exportYearToCsv } from './utils/export';
-import { DEFAULT_MONTHS, matchesBoy, normalize } from './utils/format';
+import { DEFAULT_MONTHS, getDueScopeCount, getOpenMonthsCount, matchesBoy, normalize } from './utils/format';
 import { buildWhatsAppReminderUrl } from './utils/whatsapp';
 
 type ParentStep = 'welcome' | 'search' | 'detail';
@@ -278,18 +278,21 @@ export default function App() {
         [admin, year, yearRecords, yearPending, loadPendingRequests],
     );
 
+    const openMonthsCount = useMemo(() => getOpenMonthsCount(year), [year]);
+
     const visibleBoys = useMemo(() => {
         const q = normalize(query);
         return boys.filter((boy) => {
             const paidList = yearRecords[String(boy.n)] ?? [];
             const paidCount = paidList.length;
-            if (filter === 'due' && paidCount >= config.months.length) return false;
-            if (filter === 'done' && paidCount < config.months.length) return false;
+            const scopeCount = getDueScopeCount(openMonthsCount, paidList, [], config.months.length);
+            if (filter === 'due' && paidCount >= scopeCount) return false;
+            if (filter === 'done' && paidCount < scopeCount) return false;
             if (unpaidMonth !== null && paidList.includes(unpaidMonth)) return false;
             if (!q) return true;
             return matchesBoy(boy, q);
         });
-    }, [query, filter, unpaidMonth, yearRecords, boys, config.months.length]);
+    }, [query, filter, unpaidMonth, openMonthsCount, yearRecords, boys, config.months.length]);
 
     const parentQueryClean = normalize(parentQuery);
     const parentCanSearch = /^\d+$/.test(parentQueryClean) || parentQueryClean.length >= 2;
@@ -465,6 +468,7 @@ export default function App() {
                                     }}
                                     fee={config.fee}
                                     monthsCount={config.months.length}
+                                    openMonthsCount={openMonthsCount}
                                     months={config.months}
                                     unpaidMonth={unpaidMonth}
                                     onUnpaidMonthChange={setUnpaidMonth}
@@ -600,8 +604,15 @@ export default function App() {
                             ) : (
                                 <div className="app-search-results">
                                     {parentMatches.map((boy) => {
-                                        const paidCount = (yearRecords[String(boy.n)] ?? []).length;
-                                        const left = config.months.length - paidCount;
+                                        const paid = yearRecords[String(boy.n)] ?? [];
+                                        const paidCount = paid.length;
+                                        const scopeCount = getDueScopeCount(
+                                            openMonthsCount,
+                                            paid,
+                                            picks[String(boy.n)] ?? [],
+                                            config.months.length,
+                                        );
+                                        const left = Math.max(0, scopeCount - paidCount);
                                         return (
                                             <button
                                                 key={boy.n}
@@ -627,7 +638,7 @@ export default function App() {
                                                 <span className="app-row-info">
                                                     <strong className="app-row-name">{boy.name}</strong>
                                                     <span className="app-row-sub">
-                                                        {paidCount} من {config.months.length} شهر
+                                                        {paidCount} من {scopeCount} شهر
                                                     </span>
                                                 </span>
                                                 <span className={`app-row-badge${left === 0 ? ' is-done' : ''}`}>

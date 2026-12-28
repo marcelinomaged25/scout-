@@ -1,6 +1,6 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import type { Boy } from '../types';
-import { getOpenMonthsCount, money, monthsPhrase } from '../utils/format';
+import { getDueScopeCount, getOpenMonthsCount, money, monthsPhrase } from '../utils/format';
 
 const MAX_RECEIPT_BYTES = 2 * 1024 * 1024;
 
@@ -50,7 +50,9 @@ export function BoyDetail({
     }, [boy.n, year]);
 
     const openCount = getOpenMonthsCount(year);
-    const left = months.length - paid.length;
+    const scopeCount = getDueScopeCount(openCount, paid, admin ? [] : picked, months.length);
+    const left = Math.max(0, scopeCount - paid.length);
+    const yearLeft = months.length - paid.length;
     const amount = picked.length * fee;
 
     const visibleMonthIndices =
@@ -133,7 +135,7 @@ export function BoyDetail({
                     <div className="app-mini-stat">
                         <span>المدفوع</span>
                         <strong>
-                            {paid.length} / {months.length}
+                            {paid.length} / {scopeCount}
                         </strong>
                     </div>
                     <div className={`app-mini-stat${left === 0 ? ' is-done' : ''}`}>
@@ -165,7 +167,7 @@ export function BoyDetail({
                 </div>
             </div>
 
-            {!admin && left > 0 && onPickMonths && (availableMonths.length > 1 || picked.length > 0) ? (
+            {!admin && yearLeft > 0 && onPickMonths && (availableMonths.length > 1 || picked.length > 0) ? (
                 <div className="app-quick-picks">
                     {availableMonths.length >= 3 ? (
                         <button
@@ -253,13 +255,15 @@ export function BoyDetail({
 
             {admin ? (
                 <p className="app-hint">اضغط على أي شهر لتسجيله مدفوع أو إلغائه — بيتحفظ فوراً.</p>
-            ) : left === 0 ? (
+            ) : yearLeft === 0 ? (
                 <div className="app-done-box">تم سداد اشتراك سنة {year} بالكامل.</div>
             ) : picked.length === 0 ? (
                 <p className="app-hint">
-                    {pending.length > 0
-                        ? 'الشهور اللي عليها «قيد المراجعة» بانتظار تأكيد القائد.'
-                        : 'اختر الشهور اللي هتدفعها عشان يظهرلك زرار التحويل بالمبلغ.'}
+                    {left === 0
+                        ? 'تم سداد الشهور المفتوحة حتى الآن. يمكنك اختيار شهر آخر للدفع المقدّم.'
+                        : pending.length > 0
+                          ? 'الشهور اللي عليها «قيد المراجعة» بانتظار تأكيد القائد.'
+                          : 'اختر الشهور اللي هتدفعها عشان يظهرلك زرار التحويل بالمبلغ.'}
                 </p>
             ) : (
                 <div className="app-pay-bar">

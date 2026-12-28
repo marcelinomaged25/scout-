@@ -1,4 +1,5 @@
 import type { Boy, YearRecords } from '../types';
+import { getDueScopeCount } from '../utils/format';
 
 const FILTERS = [
     { value: 'all', label: 'الكل' },
@@ -18,6 +19,7 @@ export function BoyList({
     onSelect,
     fee,
     monthsCount,
+    openMonthsCount,
     months,
     unpaidMonth = null,
     onUnpaidMonthChange,
@@ -34,6 +36,7 @@ export function BoyList({
     onSelect: (boyNumber: number) => void;
     fee: number;
     monthsCount: number;
+    openMonthsCount: number;
     months?: string[];
     unpaidMonth?: number | null;
     onUnpaidMonthChange?: (month: number | null) => void;
@@ -105,8 +108,10 @@ export function BoyList({
             ) : (
                 <div className="app-list" role="listbox" aria-label="أسماء الفريق">
                     {boys.map((boy) => {
-                        const paidCount = (yearRecords[String(boy.n)] ?? []).length;
-                        const left = monthsCount - paidCount;
+                        const paid = yearRecords[String(boy.n)] ?? [];
+                        const paidCount = paid.length;
+                        const scopeCount = getDueScopeCount(openMonthsCount, paid, [], monthsCount);
+                        const left = Math.max(0, scopeCount - paidCount);
                         const isSelected = selectedBoy === boy.n;
 
                         return (
@@ -133,7 +138,7 @@ export function BoyList({
                                 <span className="app-row-info">
                                     <strong className="app-row-name">{boy.name}</strong>
                                     <span className="app-row-sub">
-                                        {paidCount} من {monthsCount} شهر
+                                        {paidCount} من {scopeCount} شهر
                                     </span>
                                 </span>
                                 <span className={`app-row-badge${left === 0 ? ' is-done' : ''}`}>
