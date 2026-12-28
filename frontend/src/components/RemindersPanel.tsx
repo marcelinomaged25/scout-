@@ -188,6 +188,24 @@ export function RemindersPanel({
                                 </div>
 
                                 <div className="app-pending-actions">
+                                    {boy.phone1 ? (
+                                        <a
+                                            className="app-btn-call"
+                                            href={`tel:${boy.phone1}`}
+                                            title={boy.phone1}
+                                        >
+                                            {boy.phone2 ? 'اتصال 1' : 'اتصال'}
+                                        </a>
+                                    ) : null}
+                                    {boy.phone2 ? (
+                                        <a
+                                            className="app-btn-call"
+                                            href={`tel:${boy.phone2}`}
+                                            title={boy.phone2}
+                                        >
+                                            اتصال 2
+                                        </a>
+                                    ) : null}
                                     <a
                                         className="app-btn-whatsapp"
                                         href={url1}

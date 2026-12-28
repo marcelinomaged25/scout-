@@ -57,10 +57,13 @@ export const api = {
             body: JSON.stringify({ name }),
         }),
 
-    renameBoy: (boyNumber: number, name: string) =>
+    updateBoy: (
+        boyNumber: number,
+        payload: { name: string; phone1?: string | null; phone2?: string | null; avatarUrl?: string | null },
+    ) =>
         request<{ boy: Boy }>(`/boys/${boyNumber}`, {
             method: 'PATCH',
-            body: JSON.stringify({ name }),
+            body: JSON.stringify(payload),
         }),
 
     deleteBoy: (boyNumber: number) =>

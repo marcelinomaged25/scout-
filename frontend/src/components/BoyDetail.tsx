@@ -142,6 +142,24 @@ export function BoyDetail({
                         <span>الباقي</span>
                         <strong>{left === 0 ? 'مكتمل' : money(left * fee)}</strong>
                     </div>
+                    {admin && boy.phone1 ? (
+                        <a
+                            className="app-btn-call"
+                            href={`tel:${boy.phone1}`}
+                            title={boy.phone1}
+                        >
+                            {boy.phone2 ? 'اتصال 1' : 'اتصال'}
+                        </a>
+                    ) : null}
+                    {admin && boy.phone2 ? (
+                        <a
+                            className="app-btn-call"
+                            href={`tel:${boy.phone2}`}
+                            title={boy.phone2}
+                        >
+                            اتصال 2
+                        </a>
+                    ) : null}
                     {admin && left > 0 && whatsappUrl ? (
                         <a
                             className="app-btn-whatsapp"

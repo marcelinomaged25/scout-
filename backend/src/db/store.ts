@@ -106,13 +106,36 @@ export const store = {
         return { n: nextNumber, name };
     },
 
-    async renameBoy(boyNumber: number, name: string): Promise<Boy | null> {
+    async updateBoy(
+        boyNumber: number,
+        fields: { name: string; phone1?: string | null; phone2?: string | null; avatarUrl?: string | null },
+    ): Promise<Boy | null> {
         if (useSupabase()) {
-            return sbRpc<Boy | null>('scout_rename_boy', { p_number: boyNumber, p_name: name });
+            return sbRpc<Boy | null>('scout_update_boy', {
+                p_number: boyNumber,
+                p_name: fields.name,
+                p_phone1: fields.phone1 ?? null,
+                p_phone2: fields.phone2 ?? null,
+                p_avatar_url: fields.avatarUrl ?? null,
+            });
         }
         const db = await getLocalDb();
-        const result = db.prepare('UPDATE boys SET name = ? WHERE number = ?').run(name, boyNumber);
-        return result.changes === 0 ? null : { n: boyNumber, name };
+        const existing = db
+            .prepare('SELECT avatar_url FROM boys WHERE number = ?')
+            .get(boyNumber) as { avatar_url: string | null } | undefined;
+        if (!existing) return null;
+
+        const nextAvatar = fields.avatarUrl !== undefined ? fields.avatarUrl : existing.avatar_url;
+        const nextP1 = fields.phone1 ?? null;
+        const nextP2 = fields.phone2 ?? null;
+        db.prepare('UPDATE boys SET name = ?, phone1 = ?, phone2 = ?, avatar_url = ? WHERE number = ?').run(
+            fields.name,
+            nextP1,
+            nextP2,
+            nextAvatar,
+            boyNumber,
+        );
+        return { n: boyNumber, name: fields.name, phone1: nextP1, phone2: nextP2, avatarUrl: nextAvatar };
     },
 
     async deleteBoy(boyNumber: number): Promise<boolean> {

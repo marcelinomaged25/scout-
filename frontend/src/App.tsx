@@ -7,7 +7,7 @@ import { BoyList } from './components/BoyList';
 import { LoginDialog } from './components/LoginDialog';
 import { PendingPanel } from './components/PendingPanel';
 import { RemindersPanel, type ReminderInterval } from './components/RemindersPanel';
-import { RosterManager } from './components/RosterManager';
+import { RosterManager, type BoyUpdateInput } from './components/RosterManager';
 import { Stars } from './components/Stars';
 import type { AppConfig, Boy, PendingRequest, YearRecords } from './types';
 import { exportYearToCsv } from './utils/export';
@@ -215,8 +215,18 @@ export default function App() {
         setBoys((prev) => [...prev, boy].sort((a, b) => a.n - b.n));
     }, []);
 
-    const handleRenameBoy = useCallback(async (boyNumber: number, name: string) => {
-        const { boy } = await api.renameBoy(boyNumber, name);
+    const handleUpdateBoy = useCallback(async (boyNumber: number, input: BoyUpdateInput) => {
+        let avatarUrl: string | undefined;
+        if (input.avatarDataUrl) {
+            const uploaded = await api.uploadReceipt(input.avatarDataUrl);
+            avatarUrl = uploaded.url;
+        }
+        const { boy } = await api.updateBoy(boyNumber, {
+            name: input.name,
+            phone1: input.phone1 || null,
+            phone2: input.phone2 || null,
+            avatarUrl,
+        });
         setBoys((prev) => prev.map((b) => (b.n === boyNumber ? boy : b)));
     }, []);
 
@@ -443,7 +453,7 @@ export default function App() {
                                 <RosterManager
                                     boys={boys}
                                     onAdd={handleAddBoy}
-                                    onRename={handleRenameBoy}
+                                    onUpdate={handleUpdateBoy}
                                     onDelete={handleDeleteBoy}
                                 />
                             </div>
