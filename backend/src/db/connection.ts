@@ -29,6 +29,9 @@ export function getDb(): DatabaseSync {
     if (!colNames.has('note')) {
         db.exec('ALTER TABLE payments ADD COLUMN note TEXT');
     }
+    if (!colNames.has('receipt_url')) {
+        db.exec('ALTER TABLE payments ADD COLUMN receipt_url TEXT');
+    }
 
     const row = db.prepare('SELECT COUNT(*) AS count FROM boys').get() as { count: number };
     if (row.count === 0 && fs.existsSync(config.seedPath)) {

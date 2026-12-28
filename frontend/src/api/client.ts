@@ -86,10 +86,16 @@ export const api = {
             `/payments?year=${encodeURIComponent(year)}`,
         ),
 
-    submitPending: (boyNumber: number, year: string, months: number[], note: string) =>
+    uploadReceipt: (dataUrl: string) =>
+        request<{ url: string }>('/receipts', {
+            method: 'POST',
+            body: JSON.stringify({ dataUrl }),
+        }),
+
+    submitPending: (boyNumber: number, year: string, months: number[], note: string, receiptUrl?: string) =>
         request<{ boyNumber: number; year: string; pendingMonths: number[] }>('/payments/submit', {
             method: 'POST',
-            body: JSON.stringify({ boyNumber, year: Number(year), months, note }),
+            body: JSON.stringify({ boyNumber, year: Number(year), months, note, receiptUrl }),
         }),
 
     getPendingRequests: () => request<{ requests: PendingRequest[] }>('/payments/pending'),

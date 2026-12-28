@@ -2,10 +2,10 @@ export function Stars({ size = 40 }: { size?: number }) {
     return (
         <img
             className="app-woggle-img"
-            src="/images/woggle.jpg"
+            src="/images/app-icon.png"
             width={size}
             height={size}
-            alt="عقدة الكشافة"
+            alt="شعار فريق أشبال"
         />
     );
 }

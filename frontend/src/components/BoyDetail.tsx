@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { useState, type ChangeEvent, type FormEvent } from 'react';
 import type { Boy } from '../types';
 import { money, monthsPhrase } from '../utils/format';
+
+const MAX_RECEIPT_BYTES = 2 * 1024 * 1024;
 
 export function BoyDetail({
     boy,
@@ -12,7 +14,9 @@ export function BoyDetail({
     fee,
     months,
     instapayUrl,
+    whatsappUrl,
     onToggle,
+    onPickMonths,
     onSubmitPending,
     onBack,
 }: {
@@ -25,25 +29,55 @@ export function BoyDetail({
     fee: number;
     months: string[];
     instapayUrl: string;
+    whatsappUrl?: string;
     onToggle: (month: number) => void;
-    onSubmitPending: (pickedMonths: number[], note: string) => Promise<void>;
+    onPickMonths?: (months: number[]) => void;
+    onSubmitPending: (pickedMonths: number[], note: string, receiptDataUrl?: string) => Promise<void>;
     onBack: () => void;
 }) {
     const [note, setNote] = useState('');
+    const [receiptDataUrl, setReceiptDataUrl] = useState('');
+    const [receiptError, setReceiptError] = useState('');
     const [busy, setBusy] = useState(false);
     const [feedback, setFeedback] = useState('');
 
     const left = months.length - paid.length;
     const amount = picked.length * fee;
+    const availableMonths =
+        !admin && left > 0 && onPickMonths
+            ? months
+                  .map((_, index) => index)
+                  .filter((index) => !paid.includes(index) && !pending.includes(index))
+            : [];
 
-    async function handleConfirmSubmit(e: React.FormEvent) {
+    function handleReceiptChange(e: ChangeEvent<HTMLInputElement>) {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (!file) return;
+        if (file.size > MAX_RECEIPT_BYTES) {
+            setReceiptError('حجم الصورة كبير (الحد الأقصى 2 ميجا).');
+            return;
+        }
+        setReceiptError('');
+        const reader = new FileReader();
+        reader.onload = () => {
+            if (typeof reader.result === 'string') {
+                setReceiptDataUrl(reader.result);
+            }
+        };
+        reader.readAsDataURL(file);
+    }
+
+    async function handleConfirmSubmit(e: FormEvent) {
         e.preventDefault();
         if (picked.length === 0) return;
         setBusy(true);
         setFeedback('');
+        setReceiptError('');
         try {
-            await onSubmitPending(picked, note);
+            await onSubmitPending(picked, note, receiptDataUrl || undefined);
             setNote('');
+            setReceiptDataUrl('');
             setFeedback('تم إرسال طلب التأكيد للقائد — هيتعلم مدفوع بعد المراجعة.');
         } catch (err) {
             setFeedback(err instanceof Error ? err.message : 'حصل خطأ أثناء الإرسال.');
@@ -76,8 +110,57 @@ export function BoyDetail({
                         <span>الباقي</span>
                         <strong>{left === 0 ? 'مكتمل' : money(left * fee)}</strong>
                     </div>
+                    {admin && left > 0 && whatsappUrl ? (
+                        <a
+                            className="app-btn-whatsapp"
+                            href={whatsappUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                        >
+                            تذكير واتساب
+                        </a>
+                    ) : null}
                 </div>
             </div>
+
+            {!admin && left > 0 && onPickMonths && availableMonths.length > 0 ? (
+                <div className="app-quick-picks">
+                    {availableMonths.length >= 3 ? (
+                        <button
+                            type="button"
+                            className="app-quick-btn"
+                            onClick={() => {
+                                setFeedback('');
+                                onPickMonths(availableMonths.slice(0, 3));
+                            }}
+                        >
+                            اختار 3 شهور
+                        </button>
+                    ) : null}
+                    <button
+                        type="button"
+                        className="app-quick-btn"
+                        onClick={() => {
+                            setFeedback('');
+                            onPickMonths(availableMonths);
+                        }}
+                    >
+                        اختار باقي السنة ({availableMonths.length})
+                    </button>
+                    {picked.length > 0 ? (
+                        <button
+                            type="button"
+                            className="app-quick-btn is-clear"
+                            onClick={() => {
+                                setFeedback('');
+                                onPickMonths([]);
+                            }}
+                        >
+                            مسح الاختيار
+                        </button>
+                    ) : null}
+                </div>
+            ) : null}
 
             <div className="app-months" role="group" aria-label={`شهور ${boy.name}`}>
                 {months.map((month, index) => {
@@ -143,6 +226,42 @@ export function BoyDetail({
                             value={note}
                             onChange={(e) => setNote(e.target.value)}
                         />
+                        <div className="app-receipt-row">
+                            <label className="app-receipt-label">
+                                <input
+                                    type="file"
+                                    accept="image/png,image/jpeg,image/webp"
+                                    onChange={handleReceiptChange}
+                                    hidden
+                                />
+                                {receiptDataUrl ? 'تغيير صورة التحويل' : 'إرفاق صورة التحويل (اختياري)'}
+                            </label>
+                            {receiptDataUrl ? (
+                                <div className="app-receipt-preview">
+                                    <img
+                                        className="app-receipt-thumb"
+                                        src={receiptDataUrl}
+                                        alt="معاينة صورة التحويل"
+                                    />
+                                    <button
+                                        type="button"
+                                        className="app-receipt-remove"
+                                        aria-label="إزالة صورة التحويل"
+                                        onClick={() => {
+                                            setReceiptDataUrl('');
+                                            setReceiptError('');
+                                        }}
+                                    >
+                                        ×
+                                    </button>
+                                </div>
+                            ) : null}
+                            {receiptError ? (
+                                <p className="app-receipt-error" role="alert">
+                                    {receiptError}
+                                </p>
+                            ) : null}
+                        </div>
                         <button type="submit" className="app-btn-confirm" disabled={busy}>
                             {busy ? 'جاري الإرسال...' : '2. تم التحويل — ابعت للتأكيد'}
                         </button>

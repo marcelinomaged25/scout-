@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS payments (
     month INTEGER NOT NULL CHECK (month >= 0 AND month <= 11),
     status TEXT NOT NULL DEFAULT 'paid' CHECK (status IN ('paid', 'pending')),
     note TEXT,
+    receipt_url TEXT,
     paid_at TEXT NOT NULL DEFAULT (datetime('now')),
     UNIQUE (boy_number, year, month),
     FOREIGN KEY (boy_number) REFERENCES boys(number) ON DELETE CASCADE

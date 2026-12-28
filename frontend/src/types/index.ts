@@ -20,5 +20,6 @@ export interface PendingRequest {
     year: string;
     months: number[];
     note: string | null;
+    receiptUrl?: string | null;
     amount: number;
 }

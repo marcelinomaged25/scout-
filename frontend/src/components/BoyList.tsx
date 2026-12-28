@@ -18,6 +18,10 @@ export function BoyList({
     onSelect,
     fee,
     monthsCount,
+    months,
+    unpaidMonth = null,
+    onUnpaidMonthChange,
+    onExportCsv,
 }: {
     boys: Boy[];
     totalBoys: number;
@@ -30,7 +34,14 @@ export function BoyList({
     onSelect: (boyNumber: number) => void;
     fee: number;
     monthsCount: number;
+    months?: string[];
+    unpaidMonth?: number | null;
+    onUnpaidMonthChange?: (month: number | null) => void;
+    onExportCsv?: () => void;
 }) {
+    const showMonthFilter = Boolean(months && onUnpaidMonthChange);
+    const showExtraRow = showMonthFilter || Boolean(onExportCsv);
+
     return (
         <aside className="app-list-panel" aria-label="قائمة الفريق">
             <div className="app-list-controls">
@@ -56,6 +67,37 @@ export function BoyList({
                         </button>
                     ))}
                 </div>
+                {showExtraRow ? (
+                    <div className="app-list-extra">
+                        {months && onUnpaidMonthChange ? (
+                            <select
+                                className="app-month-filter"
+                                aria-label="تصفية حسب شهر غير مدفوع"
+                                value={unpaidMonth ?? ''}
+                                onChange={(e) => {
+                                    const val = e.target.value;
+                                    onUnpaidMonthChange(val === '' ? null : Number(val));
+                                }}
+                            >
+                                <option value="">كل الشهور</option>
+                                {months.map((monthName, idx) => (
+                                    <option key={idx} value={idx}>
+                                        لم يدفع {monthName}
+                                    </option>
+                                ))}
+                            </select>
+                        ) : null}
+                        {onExportCsv ? (
+                            <button
+                                type="button"
+                                className="app-btn-ghost is-sm"
+                                onClick={onExportCsv}
+                            >
+                                تصدير Excel
+                            </button>
+                        ) : null}
+                    </div>
+                ) : null}
             </div>
 
             {boys.length === 0 ? (

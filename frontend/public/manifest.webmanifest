@@ -1,0 +1,26 @@
+{
+  "name": "فريق أشبال — الاشتراكات",
+  "short_name": "فريق أشبال",
+  "description": "متابعة اشتراكات فريق أشبال والدفع المباشر عبر إنستاباي",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#faf4e6",
+  "theme_color": "#c81e2b",
+  "icons": [
+    {
+      "src": "/images/app-icon.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/images/app-icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

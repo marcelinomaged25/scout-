@@ -234,6 +234,7 @@ export const store = {
         yearNum: number,
         months: number[],
         note: string | null,
+        receiptUrl: string | null = null,
     ): Promise<number[]> {
         if (useSupabase()) {
             return sbRpc<number[]>('scout_submit_pending', {
@@ -241,6 +242,7 @@ export const store = {
                 p_year: String(yearNum),
                 p_months: months,
                 p_note: note,
+                p_receipt_url: receiptUrl,
             });
         }
 
@@ -249,16 +251,22 @@ export const store = {
         if (!boyExists) throw new Error('BOY_NOT_FOUND');
 
         const insertStmt = db.prepare(
-            "INSERT OR IGNORE INTO payments (boy_number, year, month, status, note) VALUES (?, ?, ?, 'pending', ?)",
+            "INSERT OR IGNORE INTO payments (boy_number, year, month, status, note, receipt_url) VALUES (?, ?, ?, 'pending', ?, ?)",
         );
         const updateNoteStmt = db.prepare(
             "UPDATE payments SET note = ? WHERE boy_number = ? AND year = ? AND month = ? AND status = 'pending'",
         );
+        const updateReceiptStmt = db.prepare(
+            "UPDATE payments SET receipt_url = ? WHERE boy_number = ? AND year = ? AND month = ? AND status = 'pending'",
+        );
 
         for (const m of months) {
-            insertStmt.run(boyNumber, yearNum, m, note);
+            insertStmt.run(boyNumber, yearNum, m, note, receiptUrl);
             if (note) {
                 updateNoteStmt.run(note, boyNumber, yearNum, m);
+            }
+            if (receiptUrl) {
+                updateReceiptStmt.run(receiptUrl, boyNumber, yearNum, m);
             }
         }
 
@@ -278,9 +286,15 @@ export const store = {
             const [years, boys, payments] = await Promise.all([
                 sbRest<Array<{ id: string; label: string }>>('years?select=id,label'),
                 sbRest<Array<{ id: string; number: number; full_name: string }>>('boys?select=id,number,full_name'),
-                sbRest<Array<{ boy_id: string; year_id: string; month: number; note: string | null }>>(
-                    'payments?select=boy_id,year_id,month,note&status=eq.pending&order=month.asc',
-                ),
+                sbRest<
+                    Array<{
+                        boy_id: string;
+                        year_id: string;
+                        month: number;
+                        note: string | null;
+                        receipt_url: string | null;
+                    }>
+                >('payments?select=boy_id,year_id,month,note,receipt_url&status=eq.pending&order=month.asc'),
             ]);
 
             const yearById = new Map(years.map((y) => [y.id, y.label]));
@@ -290,7 +304,7 @@ export const store = {
                 const yLabel = yearById.get(p.year_id);
                 const boy = boyById.get(p.boy_id);
                 if (!yLabel || !boy) continue;
-                const key = `${yLabel}:${boy.n}:${p.note ?? ''}`;
+                const key = `${yLabel}:${boy.n}:${p.note ?? ''}:${p.receipt_url ?? ''}`;
                 const existing = grouped.get(key);
                 if (existing) {
                     existing.months.push(p.month - 1);
@@ -302,6 +316,7 @@ export const store = {
                         year: yLabel,
                         months: [p.month - 1],
                         note: p.note,
+                        receiptUrl: p.receipt_url ?? null,
                         amount: config.fee,
                     });
                 }
@@ -312,7 +327,7 @@ export const store = {
         const db = await getLocalDb();
         const rows = db
             .prepare(
-                `SELECT p.year, p.boy_number, b.name AS boy_name, p.month, p.note
+                `SELECT p.year, p.boy_number, b.name AS boy_name, p.month, p.note, p.receipt_url
                  FROM payments p
                  JOIN boys b ON b.number = p.boy_number
                  WHERE p.status = 'pending'
@@ -324,11 +339,12 @@ export const store = {
             boy_name: string;
             month: number;
             note: string | null;
+            receipt_url: string | null;
         }>;
 
         for (const r of rows) {
             const yLabel = String(r.year);
-            const key = `${yLabel}:${r.boy_number}:${r.note ?? ''}`;
+            const key = `${yLabel}:${r.boy_number}:${r.note ?? ''}:${r.receipt_url ?? ''}`;
             const existing = grouped.get(key);
             if (existing) {
                 existing.months.push(r.month);
@@ -340,6 +356,7 @@ export const store = {
                     year: yLabel,
                     months: [r.month],
                     note: r.note,
+                    receiptUrl: r.receipt_url ?? null,
                     amount: config.fee,
                 });
             }

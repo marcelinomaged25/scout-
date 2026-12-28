@@ -41,6 +41,7 @@ app.use(
     }),
 );
 
+app.use('/api/receipts', express.json({ limit: '3mb' }));
 app.use(express.json({ limit: '100kb' }));
 
 app.use('/api', apiRouter);
@@ -48,6 +49,15 @@ app.use('/api', apiRouter);
 app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
     if (err instanceof Error && err.message === 'Not allowed by CORS') {
         res.status(403).json({ error: 'مصدر الطلب غير مصرح به.' });
+        return;
+    }
+    if (
+        err &&
+        typeof err === 'object' &&
+        (('type' in err && (err as { type?: unknown }).type === 'entity.too.large') ||
+            ('status' in err && (err as { status?: unknown }).status === 413))
+    ) {
+        res.status(413).json({ error: 'حجم الطلب أكبر من الحد المسموح.' });
         return;
     }
     console.error('Unhandled backend error:', err);

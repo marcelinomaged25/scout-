@@ -2,16 +2,18 @@ import { useState } from 'react';
 import type { PendingRequest } from '../types';
 import { money, monthsPhrase } from '../utils/format';
 
+type PendingRequestItem = PendingRequest & { receiptUrl?: string | null };
+
 export function PendingPanel({
     requests,
     months,
     onApprove,
     onReject,
 }: {
-    requests: PendingRequest[];
+    requests: PendingRequestItem[];
     months: string[];
-    onApprove: (req: PendingRequest) => Promise<void>;
-    onReject: (req: PendingRequest) => Promise<void>;
+    onApprove: (req: PendingRequestItem) => Promise<void>;
+    onReject: (req: PendingRequestItem) => Promise<void>;
 }) {
     const [busyKey, setBusyKey] = useState<string | null>(null);
 
@@ -36,6 +38,21 @@ export function PendingPanel({
                                 <strong>{money(req.amount)}</strong> — عن {monthsPhrase(req.months, months)}
                             </p>
                             {req.note ? <p className="app-pending-note">مرجع / ملاحظة: {req.note}</p> : null}
+                            {req.receiptUrl ? (
+                                <a
+                                    href={req.receiptUrl}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                    className="app-receipt-thumb-link"
+                                >
+                                    <img
+                                        src={req.receiptUrl}
+                                        alt="إيصال التحويل"
+                                        className="app-receipt-thumb"
+                                    />
+                                    <span>عرض الإيصال</span>
+                                </a>
+                            ) : null}
                         </div>
 
                         <div className="app-pending-actions">

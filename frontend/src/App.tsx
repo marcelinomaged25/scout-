@@ -9,7 +9,9 @@ import { PendingPanel } from './components/PendingPanel';
 import { RosterManager } from './components/RosterManager';
 import { Stars } from './components/Stars';
 import type { AppConfig, Boy, PendingRequest, YearRecords } from './types';
+import { exportYearToCsv } from './utils/export';
 import { DEFAULT_MONTHS, matchesBoy, normalize } from './utils/format';
+import { buildWhatsAppReminderUrl } from './utils/whatsapp';
 
 type ParentStep = 'welcome' | 'search' | 'detail';
 
@@ -41,6 +43,7 @@ export default function App() {
 
     const [query, setQuery] = useState('');
     const [filter, setFilter] = useState('all');
+    const [unpaidMonth, setUnpaidMonth] = useState<number | null>(null);
     const [selectedBoy, setSelectedBoy] = useState<number | null>(null);
     const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
     const [picks, setPicks] = useState<Record<string, number[]>>({});
@@ -160,8 +163,13 @@ export default function App() {
     }, []);
 
     const handleSubmitPending = useCallback(
-        async (boyNumber: number, pickedMonths: number[], note: string) => {
-            const res = await api.submitPending(boyNumber, year, pickedMonths, note);
+        async (boyNumber: number, pickedMonths: number[], note: string, receiptDataUrl?: string) => {
+            let receiptUrl: string | undefined;
+            if (receiptDataUrl) {
+                const uploaded = await api.uploadReceipt(receiptDataUrl);
+                receiptUrl = uploaded.url;
+            }
+            const res = await api.submitPending(boyNumber, year, pickedMonths, note, receiptUrl);
             setYearPending((prev) => ({ ...prev, [String(boyNumber)]: res.pendingMonths }));
             setPicks((prev) => {
                 const next = { ...prev };
@@ -171,6 +179,15 @@ export default function App() {
         },
         [year],
     );
+
+    const handlePickMonths = useCallback((boyNumber: number, nextMonths: number[]) => {
+        setPicks((prev) => {
+            const next = { ...prev };
+            if (nextMonths.length > 0) next[String(boyNumber)] = [...nextMonths].sort((a, b) => a - b);
+            else delete next[String(boyNumber)];
+            return next;
+        });
+    }, []);
 
     const handleApprovePending = useCallback(
         async (req: PendingRequest) => {
@@ -259,13 +276,15 @@ export default function App() {
     const visibleBoys = useMemo(() => {
         const q = normalize(query);
         return boys.filter((boy) => {
-            const paidCount = (yearRecords[String(boy.n)] ?? []).length;
+            const paidList = yearRecords[String(boy.n)] ?? [];
+            const paidCount = paidList.length;
             if (filter === 'due' && paidCount >= config.months.length) return false;
             if (filter === 'done' && paidCount < config.months.length) return false;
+            if (unpaidMonth !== null && paidList.includes(unpaidMonth)) return false;
             if (!q) return true;
             return matchesBoy(boy, q);
         });
-    }, [query, filter, yearRecords, boys, config.months.length]);
+    }, [query, filter, unpaidMonth, yearRecords, boys, config.months.length]);
 
     const parentQueryClean = normalize(parentQuery);
     const parentCanSearch = /^\d+$/.test(parentQueryClean) || parentQueryClean.length >= 2;
@@ -415,6 +434,18 @@ export default function App() {
                                     }}
                                     fee={config.fee}
                                     monthsCount={config.months.length}
+                                    months={config.months}
+                                    unpaidMonth={unpaidMonth}
+                                    onUnpaidMonthChange={setUnpaidMonth}
+                                    onExportCsv={() =>
+                                        exportYearToCsv({
+                                            year,
+                                            boys,
+                                            yearRecords,
+                                            months: config.months,
+                                            fee: config.fee,
+                                        })
+                                    }
                                 />
 
                                 {activeBoy ? (
@@ -428,9 +459,17 @@ export default function App() {
                                         fee={config.fee}
                                         months={config.months}
                                         instapayUrl={config.instapayUrl}
+                                        whatsappUrl={buildWhatsAppReminderUrl({
+                                            boyName: activeBoy.name,
+                                            year,
+                                            paidMonths: yearRecords[String(activeBoy.n)] ?? [],
+                                            months: config.months,
+                                            fee: config.fee,
+                                            siteUrl: window.location.origin,
+                                        })}
                                         onToggle={(month) => handleToggleMonth(activeBoy.n, month)}
-                                        onSubmitPending={(pickedMonths, note) =>
-                                            handleSubmitPending(activeBoy.n, pickedMonths, note)
+                                        onSubmitPending={(pickedMonths, note, receiptDataUrl) =>
+                                            handleSubmitPending(activeBoy.n, pickedMonths, note, receiptDataUrl)
                                         }
                                         onBack={() => setMobileDetailOpen(false)}
                                     />
@@ -558,8 +597,9 @@ export default function App() {
                             months={config.months}
                             instapayUrl={config.instapayUrl}
                             onToggle={(month) => handleToggleMonth(activeBoy.n, month)}
-                            onSubmitPending={(pickedMonths, note) =>
-                                handleSubmitPending(activeBoy.n, pickedMonths, note)
+                            onPickMonths={(nextMonths) => handlePickMonths(activeBoy.n, nextMonths)}
+                            onSubmitPending={(pickedMonths, note, receiptDataUrl) =>
+                                handleSubmitPending(activeBoy.n, pickedMonths, note, receiptDataUrl)
                             }
                             onBack={() => setParentStep('search')}
                         />

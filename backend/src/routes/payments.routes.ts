@@ -39,6 +39,26 @@ function sanitizeNote(raw: unknown): string | null {
     return clean || null;
 }
 
+function parseReceiptUrl(raw: unknown): { valid: boolean; value: string | null } {
+    if (raw === undefined || raw === null || raw === '') {
+        return { valid: true, value: null };
+    }
+    if (typeof raw !== 'string') {
+        return { valid: false, value: null };
+    }
+    const trimmed = raw.trim();
+    if (!trimmed) {
+        return { valid: true, value: null };
+    }
+    if (trimmed.length > 500 || /[\u0000-\u001F\u007F\s]/.test(trimmed)) {
+        return { valid: false, value: null };
+    }
+    if (!trimmed.startsWith('https://') && !trimmed.startsWith('/api/receipts/file/')) {
+        return { valid: false, value: null };
+    }
+    return { valid: true, value: trimmed };
+}
+
 paymentsRouter.get('/', async (req, res, next) => {
     try {
         const yearParam = req.query.year;
@@ -72,6 +92,7 @@ paymentsRouter.post('/submit', async (req, res, next) => {
         const year = Number(req.body?.year);
         const months = parseMonths(req.body?.months);
         const note = sanitizeNote(req.body?.note);
+        const receiptParsed = parseReceiptUrl(req.body?.receiptUrl);
 
         if (!Number.isInteger(boyNumber) || boyNumber <= 0) {
             res.status(400).json({ error: 'رقم الشبل غير صحيح.' });
@@ -85,8 +106,18 @@ paymentsRouter.post('/submit', async (req, res, next) => {
             res.status(400).json({ error: 'اختار شهر واحد على الأقل.' });
             return;
         }
+        if (!receiptParsed.valid) {
+            res.status(400).json({ error: 'رابط صورة الإيصال غير صحيح.' });
+            return;
+        }
 
-        const pendingMonths = await store.submitPending(boyNumber, year, months, note);
+        const pendingMonths = await store.submitPending(
+            boyNumber,
+            year,
+            months,
+            note,
+            receiptParsed.value,
+        );
         res.status(201).json({ boyNumber, year: String(year), pendingMonths });
     } catch (err) {
         if (err instanceof Error && (err.message === 'BOY_NOT_FOUND' || err.message.includes('Boy not found'))) {
