@@ -1,23 +1,20 @@
 {
   "name": "ashbal-zo-el-nagmein",
   "private": true,
-  "version": "1.0.0",
-  "type": "module",
-  "description": "صفحة اشتراكات فريق أشبال ذو النجمين",
+  "version": "2.0.0",
+  "description": "منصة اشتراكات فريق أشبال ذو النجمين (Frontend + Backend + SQLite Database)",
+  "workspaces": [
+    "frontend",
+    "backend"
+  ],
   "scripts": {
-    "dev": "vite",
-    "build": "tsc -b && vite build",
-    "preview": "vite preview"
-  },
-  "dependencies": {
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "dev": "concurrently -n API,WEB -c cyan,magenta \"npm --workspace=backend run dev\" \"npm --workspace=frontend run dev\"",
+    "dev:backend": "npm --workspace=backend run dev",
+    "dev:frontend": "npm --workspace=frontend run dev",
+    "build": "npm --workspace=backend run build && npm --workspace=frontend run build",
+    "typecheck": "npm --workspace=backend run typecheck && npm --workspace=frontend run typecheck"
   },
   "devDependencies": {
-    "@types/react": "^18.3.12",
-    "@types/react-dom": "^18.3.1",
-    "@vitejs/plugin-react": "^4.3.4",
-    "typescript": "^5.6.3",
-    "vite": "^5.4.11"
+    "concurrently": "^9.1.2"
   }
 }

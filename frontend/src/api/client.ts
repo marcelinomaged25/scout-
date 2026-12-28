@@ -1,0 +1,103 @@
+import type { AppConfig, Boy, Records, YearRecords } from '../types';
+
+const TOKEN_STORAGE_KEY = 'shb-admin-token.v1';
+const API_BASE = `${(import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '')}/api`;
+
+export function getStoredToken(): string | null {
+    try {
+        return window.localStorage.getItem(TOKEN_STORAGE_KEY);
+    } catch {
+        return null;
+    }
+}
+
+export function setStoredToken(token: string | null) {
+    try {
+        if (token) window.localStorage.setItem(TOKEN_STORAGE_KEY, token);
+        else window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+    } catch {
+        // Ignore storage errors
+    }
+}
+
+async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+    const token = getStoredToken();
+    const headers = new Headers(options.headers);
+    if (options.body && !headers.has('Content-Type')) {
+        headers.set('Content-Type', 'application/json');
+    }
+    if (token) {
+        headers.set('Authorization', `Bearer ${token}`);
+    }
+
+    const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+        throw new Error(typeof data.error === 'string' ? data.error : 'حصل خطأ في الاتصال بالسيرفر.');
+    }
+    return data as T;
+}
+
+export const api = {
+    getConfig: () => request<AppConfig>('/config'),
+
+    checkAuth: () => request<{ admin: boolean }>('/auth/me'),
+
+    login: (code: string) =>
+        request<{ token: string; admin: boolean }>('/auth/login', {
+            method: 'POST',
+            body: JSON.stringify({ code }),
+        }),
+
+    getBoys: () => request<{ boys: Boy[] }>('/boys'),
+
+    addBoy: (name: string) =>
+        request<{ boy: Boy }>('/boys', {
+            method: 'POST',
+            body: JSON.stringify({ name }),
+        }),
+
+    renameBoy: (boyNumber: number, name: string) =>
+        request<{ boy: Boy }>(`/boys/${boyNumber}`, {
+            method: 'PATCH',
+            body: JSON.stringify({ name }),
+        }),
+
+    deleteBoy: (boyNumber: number) =>
+        request<{ deleted: number }>(`/boys/${boyNumber}`, {
+            method: 'DELETE',
+        }),
+
+    getYears: () => request<{ years: string[] }>('/years'),
+
+    addYear: (year: number) =>
+        request<{ year: string; years: string[] }>('/years', {
+            method: 'POST',
+            body: JSON.stringify({ year }),
+        }),
+
+    deleteYear: (year: string) =>
+        request<{ deleted: string; years: string[] }>(`/years/${encodeURIComponent(year)}`, {
+            method: 'DELETE',
+        }),
+
+    getPaymentsByYear: (year: string) =>
+        request<{ year: string; records: YearRecords }>(`/payments?year=${encodeURIComponent(year)}`),
+
+    togglePayment: (boyNumber: number, year: string, month: number) =>
+        request<{ boyNumber: number; year: string; month: number; paid: boolean; months: number[] }>(
+            '/payments/toggle',
+            {
+                method: 'POST',
+                body: JSON.stringify({ boyNumber, year: Number(year), month }),
+            },
+        ),
+
+    getBackup: () => request<{ records: Records }>('/payments/backup'),
+
+    restoreBackup: (records: Records) =>
+        request<{ restored: boolean; records: Records }>('/payments/restore', {
+            method: 'POST',
+            body: JSON.stringify({ records }),
+        }),
+};
