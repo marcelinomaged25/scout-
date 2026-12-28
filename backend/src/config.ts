@@ -25,6 +25,10 @@ export const MONTHS = [
 export const MIN_YEAR = 2027;
 export const MAX_YEAR = 2100;
 
+export function getActiveYear(now: Date = new Date()): number {
+    return Math.max(MIN_YEAR, Math.min(MAX_YEAR, now.getFullYear()));
+}
+
 const isProduction = process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL);
 const defaultSecret = 'shabbal-local-dev-secret-change-in-prod';
 const tokenSecret = process.env.TOKEN_SECRET ?? defaultSecret;

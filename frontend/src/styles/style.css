@@ -1880,3 +1880,151 @@ select:focus-visible {
         display: none;
     }
 }
+
+
+/* ── Auto Current Year Badge & Member Past Years History ─────────────── */
+.app-current-year-wrap {
+    display: flex;
+    align-items: center;
+}
+
+.app-current-year-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 6px 16px;
+    border-radius: 999px;
+    background: var(--scout-red);
+    color: #ffffff;
+    border: 2px solid var(--border);
+    box-shadow: var(--shadow-sm);
+    font-size: 14px;
+    font-weight: 900;
+}
+
+.app-history-section {
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 2px dashed var(--border-soft);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.app-history-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.app-history-title {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 900;
+    color: var(--ink);
+}
+
+.app-history-sub {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
+}
+
+.app-history-empty {
+    margin: 0;
+    padding: 12px 16px;
+    border-radius: 20px;
+    border: 2px dashed var(--border-soft);
+    background: var(--surface-page);
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--muted);
+}
+
+.app-history-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.app-history-card {
+    border: 2px solid var(--border);
+    border-radius: 20px;
+    background: var(--panel);
+    box-shadow: var(--shadow-sm);
+    overflow: hidden;
+}
+
+.app-history-head {
+    width: 100%;
+    padding: 12px 16px;
+    background: transparent;
+    border: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    cursor: pointer;
+    text-align: right;
+    color: var(--ink);
+}
+
+.app-history-year {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: var(--scout-gold-soft);
+    border: 2px solid var(--border);
+    font-size: 13px;
+    font-weight: 900;
+}
+
+.app-history-summary {
+    flex: 1;
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--ink);
+}
+
+.app-history-badge {
+    padding: 4px 12px;
+    border-radius: 999px;
+    border: 2px solid var(--border);
+    background: var(--surface-page);
+    font-size: 12px;
+    font-weight: 800;
+}
+
+.app-history-badge.is-done {
+    background: var(--success-soft);
+    color: var(--success);
+}
+
+.app-history-months {
+    padding: 0 14px 14px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+    gap: 6px;
+}
+
+.app-history-month {
+    padding: 6px 10px;
+    border-radius: 999px;
+    border: 1.5px solid var(--border-soft);
+    background: var(--surface-page);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
+    text-align: center;
+}
+
+.app-history-month.is-paid {
+    background: var(--success-soft);
+    border-color: var(--success);
+    color: var(--success);
+    font-weight: 800;
+}

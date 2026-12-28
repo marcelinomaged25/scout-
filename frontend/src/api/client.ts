@@ -1,4 +1,4 @@
-import type { AppConfig, Boy, PendingRequest, Records, YearRecords } from '../types';
+import type { AppConfig, Boy, BoyYearHistory, PendingRequest, Records, YearRecords } from '../types';
 
 const TOKEN_STORAGE_KEY = 'shb-admin-token.v1';
 const API_BASE = `${(import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '')}/api`;
@@ -71,18 +71,12 @@ export const api = {
             method: 'DELETE',
         }),
 
-    getYears: () => request<{ years: string[] }>('/years'),
+    getYears: () => request<{ currentYear?: string; years: string[] }>('/years'),
 
-    addYear: (year: number) =>
-        request<{ year: string; years: string[] }>('/years', {
-            method: 'POST',
-            body: JSON.stringify({ year }),
-        }),
-
-    deleteYear: (year: string) =>
-        request<{ deleted: string; years: string[] }>(`/years/${encodeURIComponent(year)}`, {
-            method: 'DELETE',
-        }),
+    getBoyHistory: (boyNumber: number) =>
+        request<{ boyNumber: number; currentYear: string; history: BoyYearHistory[] }>(
+            `/payments/history/${boyNumber}`,
+        ),
 
     getPaymentsByYear: (year: string) =>
         request<{ year: string; records: YearRecords; pending?: YearRecords }>(

@@ -26,3 +26,10 @@ export interface PendingRequest {
     receiptUrl?: string | null;
     amount: number;
 }
+
+export interface BoyYearHistory {
+    year: string;
+    months: number[];
+    paidCount: number;
+    totalPaid: number;
+}

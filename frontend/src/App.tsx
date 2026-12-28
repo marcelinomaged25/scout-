@@ -34,8 +34,7 @@ export default function App() {
     const [parentQuery, setParentQuery] = useState('');
 
     const [boys, setBoys] = useState<Boy[]>([]);
-    const [years, setYears] = useState<string[]>(['2027']);
-    const [year, setYear] = useState('2027');
+    const [year, setYear] = useState(() => String(Math.max(2027, new Date().getFullYear())));
     const [yearRecords, setYearRecords] = useState<YearRecords>({});
     const [yearPending, setYearPending] = useState<YearRecords>({});
     const [pendingRequests, setPendingRequests] = useState<PendingRequest[]>([]);
@@ -78,15 +77,14 @@ export default function App() {
                     api.getBoys(),
                     api.getYears(),
                 ]);
-                const initialYears = yearsRes.years.length ? yearsRes.years : ['2027'];
-                const initialYear = initialYears[0];
+                const initialYear =
+                    yearsRes.currentYear ?? String(Math.max(2027, new Date().getFullYear()));
                 const paymentsRes = await api.getPaymentsByYear(initialYear);
 
                 if (cancelled) return;
                 setConfig(cfg);
                 setAdmin(authRes.admin);
                 setBoys(boysRes.boys);
-                setYears(initialYears);
                 setYear(initialYear);
                 setYearRecords(paymentsRes.records);
                 setYearPending(paymentsRes.pending ?? {});
@@ -110,39 +108,6 @@ export default function App() {
             cancelled = true;
         };
     }, []);
-
-    const handleYearChange = useCallback(
-        async (nextYear: string) => {
-            setYear(nextYear);
-            setPicks({});
-            try {
-                await loadPayments(nextYear);
-            } catch (err) {
-                setError(err instanceof Error ? err.message : 'تعذر تحميل بيانات السنة.');
-            }
-        },
-        [loadPayments],
-    );
-
-    const handleAddYear = useCallback(
-        async (yearNum: number) => {
-            const res = await api.addYear(yearNum);
-            setYears(res.years);
-            await handleYearChange(res.year);
-        },
-        [handleYearChange],
-    );
-
-    const handleDeleteYear = useCallback(
-        async (targetYear: string) => {
-            const res = await api.deleteYear(targetYear);
-            setYears(res.years);
-            if (year === targetYear && res.years.length > 0) {
-                await handleYearChange(res.years[0]);
-            }
-        },
-        [year, handleYearChange],
-    );
 
     const handleLogin = useCallback(
         async (code: string) => {
@@ -362,21 +327,6 @@ export default function App() {
                     </button>
 
                     <div className="app-header-actions">
-                        {!admin && years.length > 1 ? (
-                            <select
-                                className="app-year-dropdown"
-                                aria-label="اختر السنة"
-                                value={year}
-                                onChange={(e) => handleYearChange(e.target.value)}
-                            >
-                                {years.map((y) => (
-                                    <option key={y} value={y}>
-                                        سنة {y}
-                                    </option>
-                                ))}
-                            </select>
-                        ) : null}
-
                         {admin ? (
                             <button type="button" className="app-header-btn is-admin" onClick={handleLogout}>
                                 خروج القائد
@@ -405,10 +355,6 @@ export default function App() {
                     <>
                         <AdminDashboard
                             year={year}
-                            years={years}
-                            onYearChange={handleYearChange}
-                            onAddYear={handleAddYear}
-                            onDeleteYear={handleDeleteYear}
                             collected={collected}
                             outstanding={outstanding}
                             paidMonths={paidMonths}

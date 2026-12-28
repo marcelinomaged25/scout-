@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { config, MAX_YEAR, MIN_YEAR } from '../config.js';
+import { config, getActiveYear, MAX_YEAR, MIN_YEAR } from '../config.js';
 import { store } from '../db/store.js';
 import { requireAdmin } from '../middleware/auth.js';
 
@@ -75,6 +75,21 @@ paymentsRouter.get('/', async (req, res, next) => {
 
         const records = await store.getAllRecords();
         res.json({ records });
+    } catch (err) {
+        next(err);
+    }
+});
+
+paymentsRouter.get('/history/:boyNumber', async (req, res, next) => {
+    try {
+        const boyNumber = Number(req.params.boyNumber);
+        if (!Number.isInteger(boyNumber) || boyNumber <= 0) {
+            res.status(400).json({ error: 'رقم الفرد غير صحيح.' });
+            return;
+        }
+        const activeYear = getActiveYear();
+        const history = await store.getBoyHistory(boyNumber, activeYear);
+        res.json({ boyNumber, currentYear: String(activeYear), history });
     } catch (err) {
         next(err);
     }

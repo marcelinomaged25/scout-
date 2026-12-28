@@ -1,4 +1,4 @@
-import { config } from '../config.js';
+import { config, MIN_YEAR } from '../config.js';
 import type { Boy, PendingRequest, Records, YearRecords } from '../types/index.js';
 
 export const useSupabase = (): boolean => Boolean(config.supabaseUrl && config.supabaseKey);
@@ -155,6 +155,80 @@ export const store = {
         const db = await getLocalDb();
         const rows = db.prepare('SELECT year FROM years ORDER BY year ASC').all() as Array<{ year: number }>;
         return rows.map((r) => String(r.year));
+    },
+
+    async ensureYear(yearNum: number): Promise<void> {
+        const current = await this.listYears();
+        if (current.includes(String(yearNum))) return;
+        try {
+            await this.addYear(yearNum);
+        } catch (err) {
+            if (err instanceof Error && (err.message === 'DUPLICATE_YEAR' || err.message.includes('duplicate key'))) {
+                return;
+            }
+            throw err;
+        }
+    },
+
+    async getBoyHistory(
+        boyNumber: number,
+        beforeYear: number,
+    ): Promise<Array<{ year: string; months: number[]; paidCount: number; totalPaid: number }>> {
+        if (beforeYear <= MIN_YEAR) {
+            return [];
+        }
+
+        const paidByYear = new Map<number, number[]>();
+        for (let y = beforeYear - 1; y >= MIN_YEAR; y -= 1) {
+            paidByYear.set(y, []);
+        }
+
+        if (useSupabase()) {
+            const [years, boys] = await Promise.all([
+                sbRest<Array<{ id: string; label: string }>>('years?select=id,label'),
+                sbRest<Array<{ id: string; number: number }>>(
+                    `boys?select=id,number&number=eq.${encodeURIComponent(String(boyNumber))}`,
+                ),
+            ]);
+            const boyId = boys[0]?.id;
+            if (boyId) {
+                const yearById = new Map(years.map((y) => [y.id, Number(y.label)]));
+                const payments = await sbRest<Array<{ year_id: string; month: number }>>(
+                    `payments?select=year_id,month&boy_id=eq.${encodeURIComponent(boyId)}&status=eq.paid&order=month.asc`,
+                );
+                for (const p of payments) {
+                    const yNum = yearById.get(p.year_id);
+                    if (yNum === undefined || yNum < MIN_YEAR || yNum >= beforeYear) continue;
+                    const list = paidByYear.get(yNum) ?? [];
+                    list.push(p.month - 1);
+                    paidByYear.set(yNum, list);
+                }
+            }
+        } else {
+            const db = await getLocalDb();
+            const rows = db
+                .prepare(
+                    "SELECT year, month FROM payments WHERE boy_number = ? AND year >= ? AND year < ? AND status = 'paid' ORDER BY year DESC, month ASC",
+                )
+                .all(boyNumber, MIN_YEAR, beforeYear) as Array<{ year: number; month: number }>;
+            for (const row of rows) {
+                const list = paidByYear.get(row.year) ?? [];
+                list.push(row.month);
+                paidByYear.set(row.year, list);
+            }
+        }
+
+        return [...paidByYear.entries()]
+            .sort((a, b) => b[0] - a[0])
+            .map(([y, months]) => {
+                const sorted = [...new Set(months)].sort((a, b) => a - b);
+                return {
+                    year: String(y),
+                    months: sorted,
+                    paidCount: sorted.length,
+                    totalPaid: sorted.length * config.fee,
+                };
+            });
     },
 
     async addYear(yearNum: number): Promise<string[]> {

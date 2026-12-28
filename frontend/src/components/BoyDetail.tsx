@@ -1,5 +1,6 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
-import type { Boy } from '../types';
+import { api } from '../api/client';
+import type { Boy, BoyYearHistory } from '../types';
 import { getDueScopeCount, getOpenMonthsCount, money, monthsPhrase } from '../utils/format';
 
 const MAX_RECEIPT_BYTES = 2 * 1024 * 1024;
@@ -43,10 +44,24 @@ export function BoyDetail({
     const [busy, setBusy] = useState(false);
     const [feedback, setFeedback] = useState('');
     const [showFutureMonths, setShowFutureMonths] = useState(false);
+    const [history, setHistory] = useState<BoyYearHistory[]>([]);
+    const [expandedHistoryYear, setExpandedHistoryYear] = useState<string | null>(null);
 
     useEffect(() => {
         setShowFutureMonths(false);
         setFeedback('');
+        setExpandedHistoryYear(null);
+        let cancelled = false;
+        api.getBoyHistory(boy.n)
+            .then((res) => {
+                if (!cancelled) setHistory(res.history);
+            })
+            .catch(() => {
+                if (!cancelled) setHistory([]);
+            });
+        return () => {
+            cancelled = true;
+        };
     }, [boy.n, year]);
 
     const openCount = getOpenMonthsCount(year);
@@ -349,6 +364,59 @@ export function BoyDetail({
                     </form>
                 </div>
             )}
+
+            <div className="app-history-section" aria-label="سجل السنوات السابقة">
+                <div className="app-history-title-row">
+                    <h3 className="app-history-title">سجل السنوات السابقة</h3>
+                    <span className="app-history-sub">يتحدّث تلقائياً مع كل سنة جديدة</span>
+                </div>
+
+                {history.length === 0 ? (
+                    <p className="app-history-empty">
+                        البداية من سنة 2027 — مع بداية السنة الجديدة هتتسجل اشتراكات سنة {year} هنا تلقائياً.
+                    </p>
+                ) : (
+                    <div className="app-history-list">
+                        {history.map((entry) => {
+                            const isOpen = expandedHistoryYear === entry.year;
+                            const isFull = entry.paidCount >= months.length;
+                            return (
+                                <div key={entry.year} className="app-history-card">
+                                    <button
+                                        type="button"
+                                        className="app-history-head"
+                                        aria-expanded={isOpen}
+                                        onClick={() => setExpandedHistoryYear(isOpen ? null : entry.year)}
+                                    >
+                                        <span className="app-history-year">سنة {entry.year}</span>
+                                        <span className="app-history-summary">
+                                            دفع {entry.paidCount} / {months.length} شهر • {money(entry.totalPaid)}
+                                        </span>
+                                        <span className={`app-history-badge${isFull ? ' is-done' : ''}`}>
+                                            {isOpen ? 'إخفاء' : 'التفاصيل'}
+                                        </span>
+                                    </button>
+                                    {isOpen ? (
+                                        <div className="app-history-months">
+                                            {months.map((mName, idx) => {
+                                                const paidInYear = entry.months.includes(idx);
+                                                return (
+                                                    <span
+                                                        key={mName}
+                                                        className={`app-history-month${paidInYear ? ' is-paid' : ''}`}
+                                                    >
+                                                        {mName} {paidInYear ? '✓' : '—'}
+                                                    </span>
+                                                );
+                                            })}
+                                        </div>
+                                    ) : null}
+                                </div>
+                            );
+                        })}
+                    </div>
+                )}
+            </div>
         </section>
     );
 }
