@@ -1,4 +1,4 @@
-import { money, monthsPhrase } from './format';
+import { getOpenMonthsCount, money, monthsPhrase } from './format';
 
 export interface BuildWhatsAppReminderParams {
     boyName: string;
@@ -29,9 +29,10 @@ export function buildWhatsAppReminderUrl({
     phone,
 }: BuildWhatsAppReminderParams): string {
     const paidSet = new Set(paidMonths);
+    const openCount = Math.min(months.length, getOpenMonthsCount(year));
     const unpaidIndices: number[] = [];
 
-    for (let i = 0; i < months.length; i += 1) {
+    for (let i = 0; i < openCount; i += 1) {
         if (!paidSet.has(i)) {
             unpaidIndices.push(i);
         }
@@ -40,8 +41,8 @@ export function buildWhatsAppReminderUrl({
     const unpaidCount = unpaidIndices.length;
     const message =
         unpaidCount === 0
-            ? `سلام ونعمة، نشكركم على سداد اشتراك الفرد ${boyName} لسنة ${year} بالكامل (فريق أشبال). ${siteUrl}`
-            : `سلام ونعمة، تذكير باشتراك الفرد ${boyName} لسنة ${year} (فريق أشبال). المتبقي ${money(unpaidCount * fee)} عن ${unpaidCount} شهر (${monthsPhrase(unpaidIndices, months)}). يمكنك المتابعة والتحويل مباشرة من هنا: ${siteUrl}`;
+            ? `سلام ونعمة، نشكركم على سداد اشتراك الفرد ${boyName} لسنة ${year} حتى الآن (فريق أشبال). ${siteUrl}`
+            : `سلام ونعمة، تذكير باشتراك الفرد ${boyName} لسنة ${year} (فريق أشبال). المتبقي ${money(unpaidCount * fee)} عن ${monthsPhrase(unpaidIndices, months)}. يمكنك المتابعة والتحويل مباشرة من هنا: ${siteUrl}`;
 
     const intlPhone = toWhatsAppPhone(phone);
     return `https://wa.me/${intlPhone}?text=${encodeURIComponent(message)}`;
