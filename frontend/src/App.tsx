@@ -595,11 +595,7 @@ export default function App() {
 
                             {loading ? (
                                 <p className="app-empty">جاري التحميل...</p>
-                            ) : !parentCanSearch ? (
-                                <p className="app-search-hint">
-                                    اكتب حرفين على الأقل من اسم الفرد (أو اسم الأب) عشان يظهرلك.
-                                </p>
-                            ) : parentMatches.length === 0 ? (
+                            ) : !parentCanSearch ? null : parentMatches.length === 0 ? (
                                 <p className="app-empty">مفيش فرد بالاسم ده. تأكد من كتابة الاسم صح.</p>
                             ) : (
                                 <div className="app-search-results">
