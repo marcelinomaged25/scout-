@@ -534,12 +534,7 @@ export default function App() {
                     <section className="app-welcome">
                         <div className="app-welcome-card">
                             <div className="app-welcome-content">
-                                <div className="app-welcome-meta">
-                                    <span className="app-welcome-emblem">
-                                        <Stars size={48} />
-                                    </span>
-                                    <span className="app-welcome-tag">سنة {year}</span>
-                                </div>
+                                <span className="app-welcome-tag">سنة {year}</span>
                                 <h2 className="app-welcome-title">
                                     اشتراكات <span className="app-highlight">فريق أشبال</span>
                                 </h2>
@@ -559,7 +554,7 @@ export default function App() {
                             <div className="app-welcome-photo-wrap">
                                 <img
                                     className="app-welcome-photo"
-                                    src="/images/team-27.jpg"
+                                    src="/images/team-27-cartoon.jpg"
                                     alt="فريق أشبال 2027"
                                 />
                             </div>
