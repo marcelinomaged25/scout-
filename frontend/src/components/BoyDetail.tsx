@@ -1,6 +1,6 @@
-import { useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import type { Boy } from '../types';
-import { money, monthsPhrase } from '../utils/format';
+import { getOpenMonthsCount, money, monthsPhrase } from '../utils/format';
 
 const MAX_RECEIPT_BYTES = 2 * 1024 * 1024;
 
@@ -42,14 +42,35 @@ export function BoyDetail({
     const [receiptError, setReceiptError] = useState('');
     const [busy, setBusy] = useState(false);
     const [feedback, setFeedback] = useState('');
+    const [showFutureMonths, setShowFutureMonths] = useState(false);
 
+    useEffect(() => {
+        setShowFutureMonths(false);
+        setFeedback('');
+    }, [boy.n, year]);
+
+    const openCount = getOpenMonthsCount(year);
     const left = months.length - paid.length;
     const amount = picked.length * fee;
+
+    const visibleMonthIndices =
+        admin || showFutureMonths
+            ? months.map((_, index) => index)
+            : months
+                  .map((_, index) => index)
+                  .filter(
+                      (index) =>
+                          index < openCount ||
+                          paid.includes(index) ||
+                          pending.includes(index) ||
+                          picked.includes(index),
+                  );
+
+    const hasHiddenFutureMonths = !admin && visibleMonthIndices.length < months.length;
+
     const availableMonths =
         !admin && left > 0 && onPickMonths
-            ? months
-                  .map((_, index) => index)
-                  .filter((index) => !paid.includes(index) && !pending.includes(index))
+            ? visibleMonthIndices.filter((index) => !paid.includes(index) && !pending.includes(index))
             : [];
 
     function handleReceiptChange(e: ChangeEvent<HTMLInputElement>) {
@@ -98,11 +119,13 @@ export function BoyDetail({
                 <div className="app-detail-identity">
                     {boy.avatarUrl ? (
                         <img className="app-detail-avatar" src={boy.avatarUrl} alt={boy.name} />
-                    ) : null}
-                    <div>
-                        <span className="app-detail-kicker">
-                            شبل رقم {boy.n} • سنة {year}
+                    ) : (
+                        <span className="app-avatar-fallback is-lg" aria-hidden="true">
+                            {boy.name.trim().charAt(0)}
                         </span>
+                    )}
+                    <div>
+                        <span className="app-detail-kicker">سنة {year}</span>
                         <h2 className="app-detail-name">{boy.name}</h2>
                     </div>
                 </div>
@@ -142,7 +165,7 @@ export function BoyDetail({
                 </div>
             </div>
 
-            {!admin && left > 0 && onPickMonths && availableMonths.length > 0 ? (
+            {!admin && left > 0 && onPickMonths && (availableMonths.length > 1 || picked.length > 0) ? (
                 <div className="app-quick-picks">
                     {availableMonths.length >= 3 ? (
                         <button
@@ -156,16 +179,20 @@ export function BoyDetail({
                             اختار 3 شهور
                         </button>
                     ) : null}
-                    <button
-                        type="button"
-                        className="app-quick-btn"
-                        onClick={() => {
-                            setFeedback('');
-                            onPickMonths(availableMonths);
-                        }}
-                    >
-                        اختار باقي السنة ({availableMonths.length})
-                    </button>
+                    {availableMonths.length > 1 ? (
+                        <button
+                            type="button"
+                            className="app-quick-btn"
+                            onClick={() => {
+                                setFeedback('');
+                                onPickMonths(availableMonths);
+                            }}
+                        >
+                            {showFutureMonths
+                                ? `اختار باقي السنة (${availableMonths.length})`
+                                : `اختار المفتوح (${availableMonths.length})`}
+                        </button>
+                    ) : null}
                     {picked.length > 0 ? (
                         <button
                             type="button"
@@ -182,7 +209,8 @@ export function BoyDetail({
             ) : null}
 
             <div className="app-months" role="group" aria-label={`شهور ${boy.name}`}>
-                {months.map((month, index) => {
+                {visibleMonthIndices.map((index) => {
+                    const month = months[index] ?? '';
                     const isPaid = paid.includes(index);
                     const isPending = !isPaid && pending.includes(index);
                     const isPicked = !isPaid && !isPending && picked.includes(index);
@@ -208,6 +236,18 @@ export function BoyDetail({
                     );
                 })}
             </div>
+
+            {!admin && (hasHiddenFutureMonths || (showFutureMonths && openCount < months.length)) ? (
+                <div>
+                    <button
+                        type="button"
+                        className="app-more-months-btn"
+                        onClick={() => setShowFutureMonths((prev) => !prev)}
+                    >
+                        {showFutureMonths ? 'إخفاء الشهور القادمة' : '+ اختيار شهر آخر (دفع مقدّم)'}
+                    </button>
+                </div>
+            ) : null}
 
             {feedback ? <p className="app-ok-note">{feedback}</p> : null}
 

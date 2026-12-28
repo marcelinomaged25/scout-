@@ -49,3 +49,18 @@ export function monthsPhrase(indices: number[], months: string[]) {
 export function paymentMessage(name: string, pickedMonths: number[], year: string, fee: number, months: string[]) {
     return `${name} دفع ${pickedMonths.length * fee} جنيه عن ${monthsPhrase(pickedMonths, months)} ${year}`;
 }
+
+/**
+ * Returns how many months (1..12) are currently open for payment in the given year.
+ * - Past years: all 12 months open.
+ * - Current year: Jan through current month open (1-based).
+ * - Future years (e.g. 2027 before Jan 2027): January (1 month) open by default.
+ */
+export function getOpenMonthsCount(year: string, now: Date = new Date()): number {
+    const targetYear = Number(year);
+    const currentYear = now.getFullYear();
+    if (!Number.isInteger(targetYear)) return 1;
+    if (targetYear < currentYear) return 12;
+    if (targetYear === currentYear) return Math.min(12, Math.max(1, now.getMonth() + 1));
+    return 1;
+}

@@ -30,7 +30,6 @@ export function PendingPanel({
                     <div key={key} className="app-pending-card">
                         <div className="app-pending-info">
                             <div className="app-pending-head">
-                                <span className="app-row-num">{req.boyNumber}</span>
                                 <strong>{req.boyName}</strong>
                                 <span className="app-row-badge">سنة {req.year}</span>
                             </div>

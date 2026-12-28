@@ -24,7 +24,7 @@ export function RosterManager({
         e.preventDefault();
         const clean = newName.trim();
         if (!clean) {
-            setNote('اكتب اسم الشبل الأول.');
+            setNote('اكتب اسم الفرد الأول.');
             return;
         }
         setBusy(true);
@@ -71,10 +71,10 @@ export function RosterManager({
         <div className="app-roster-mgr">
             <form className="app-inline-form" onSubmit={handleAdd}>
                 <Field
-                    label="إضافة شبل جديد"
+                    label="إضافة فرد جديد"
                     value={newName}
                     onChange={setNewName}
-                    placeholder="اكتب الاسم..."
+                    placeholder="اكتب اسم الفرد..."
                 />
                 <button type="submit" className="app-btn-primary" disabled={busy}>
                     إضافة
@@ -85,7 +85,18 @@ export function RosterManager({
             <div className="app-roster-list">
                 {boys.map((boy) => (
                     <div key={boy.n} className="app-roster-item">
-                        <span className="app-row-num">{boy.n}</span>
+                        {boy.avatarUrl ? (
+                            <img
+                                className="app-row-avatar"
+                                src={boy.avatarUrl}
+                                alt={boy.name}
+                                loading="lazy"
+                            />
+                        ) : (
+                            <span className="app-avatar-fallback" aria-hidden="true">
+                                {boy.name.trim().charAt(0)}
+                            </span>
+                        )}
                         {renaming === boy.n ? (
                             <div className="app-roster-edit">
                                 <input

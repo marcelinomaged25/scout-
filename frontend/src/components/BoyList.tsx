@@ -48,8 +48,8 @@ export function BoyList({
                 <input
                     className="app-search"
                     type="search"
-                    placeholder={`ابحث بالاسم أو الرقم (${totalBoys} شبل)...`}
-                    aria-label="ابحث باسم الشبل"
+                    placeholder={`ابحث باسم الفرد (${totalBoys} فرد)...`}
+                    aria-label="ابحث باسم الفرد"
                     value={query}
                     onChange={(e) => onQueryChange(e.target.value)}
                 />
@@ -101,7 +101,7 @@ export function BoyList({
             </div>
 
             {boys.length === 0 ? (
-                <p className="app-empty">مفيش شبل مطابق للبحث.</p>
+                <p className="app-empty">مفيش فرد مطابق للبحث.</p>
             ) : (
                 <div className="app-list" role="listbox" aria-label="أسماء الفريق">
                     {boys.map((boy) => {
@@ -118,7 +118,6 @@ export function BoyList({
                                 className={`app-row${isSelected ? ' is-selected' : ''}`}
                                 onClick={() => onSelect(boy.n)}
                             >
-                                <span className="app-row-num">{boy.n}</span>
                                 {boy.avatarUrl ? (
                                     <img
                                         className="app-row-avatar"
@@ -126,7 +125,11 @@ export function BoyList({
                                         alt={boy.name}
                                         loading="lazy"
                                     />
-                                ) : null}
+                                ) : (
+                                    <span className="app-avatar-fallback" aria-hidden="true">
+                                        {boy.name.trim().charAt(0)}
+                                    </span>
+                                )}
                                 <span className="app-row-info">
                                     <strong className="app-row-name">{boy.name}</strong>
                                     <span className="app-row-sub">

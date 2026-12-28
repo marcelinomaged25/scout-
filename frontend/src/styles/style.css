@@ -1350,6 +1350,45 @@ select:focus-visible {
     opacity: 0.85;
 }
 
+.app-avatar-fallback {
+    width: 38px;
+    height: 38px;
+    border: 2px solid var(--border);
+    background: var(--scout-red);
+    color: var(--yellow);
+    font-size: 16px;
+    font-weight: 900;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+}
+
+.app-avatar-fallback.is-lg {
+    width: 68px;
+    height: 68px;
+    font-size: 26px;
+    box-shadow: var(--shadow-sm);
+}
+
+.app-more-months-btn {
+    min-height: 38px;
+    padding: 0 16px;
+    border-radius: 0;
+    border: 2px dashed var(--border);
+    background: var(--surface-page);
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+    transition: background-color 0.12s ease, border-style 0.12s ease;
+}
+
+.app-more-months-btn:hover {
+    background: var(--yellow);
+    border-style: solid;
+}
+
 .app-pay-info {
     display: flex;
     flex-direction: column;

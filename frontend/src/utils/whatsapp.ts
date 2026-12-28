@@ -40,8 +40,8 @@ export function buildWhatsAppReminderUrl({
     const unpaidCount = unpaidIndices.length;
     const message =
         unpaidCount === 0
-            ? `سلام ونعمة، نشكركم على سداد اشتراك الشبل ${boyName} لسنة ${year} بالكامل (فريق أشبال). ${siteUrl}`
-            : `سلام ونعمة، تذكير باشتراك الشبل ${boyName} لسنة ${year} (فريق أشبال). المتبقي ${money(unpaidCount * fee)} عن ${unpaidCount} شهر (${monthsPhrase(unpaidIndices, months)}). يمكنك المتابعة والتحويل مباشرة من هنا: ${siteUrl}`;
+            ? `سلام ونعمة، نشكركم على سداد اشتراك الفرد ${boyName} لسنة ${year} بالكامل (فريق أشبال). ${siteUrl}`
+            : `سلام ونعمة، تذكير باشتراك الفرد ${boyName} لسنة ${year} (فريق أشبال). المتبقي ${money(unpaidCount * fee)} عن ${unpaidCount} شهر (${monthsPhrase(unpaidIndices, months)}). يمكنك المتابعة والتحويل مباشرة من هنا: ${siteUrl}`;
 
     const intlPhone = toWhatsAppPhone(phone);
     return `https://wa.me/${intlPhone}?text=${encodeURIComponent(message)}`;
@@ -66,7 +66,7 @@ export function buildPeriodWhatsAppUrl({
 }): string {
     const amount = money(dueMonths.length * fee);
     const phrase = monthsPhrase(dueMonths, months);
-    const message = `سلام ونعمة، تذكير باشتراك الشبل ${boyName} (فريق أشبال): مطلوب ${amount} عن ${phrase} ${year}. يمكنك المتابعة والتحويل مباشرة عبر إنستاباي من هنا: ${siteUrl}`;
+    const message = `سلام ونعمة، تذكير باشتراك الفرد ${boyName} (فريق أشبال): مطلوب ${amount} عن ${phrase} ${year}. يمكنك المتابعة والتحويل مباشرة عبر إنستاباي من هنا: ${siteUrl}`;
     const intlPhone = toWhatsAppPhone(phone);
     return `https://wa.me/${intlPhone}?text=${encodeURIComponent(message)}`;
 }

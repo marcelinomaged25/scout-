@@ -520,7 +520,7 @@ export default function App() {
                                     />
                                 ) : (
                                     <section className="app-detail-panel">
-                                        <p className="app-empty">اختر اسم الشبل من القائمة.</p>
+                                        <p className="app-empty">اختر اسم الفرد من القائمة.</p>
                                     </section>
                                 )}
                             </div>
@@ -540,7 +540,7 @@ export default function App() {
                                     اشتراكات <span className="app-highlight">فريق أشبال</span>
                                 </h2>
                                 <p className="app-welcome-desc">
-                                    ابحث عن اسم الشبل، اختار الشهور اللي هتدفعها ({config.fee} جنيه في الشهر)، وحوّل
+                                    ابحث عن اسم الفرد، اختار الشهور اللي هتدفعها ({config.fee} جنيه في الشهر)، وحوّل
                                     مباشرة عبر إنستاباي.
                                 </p>
                                 <button
@@ -578,12 +578,12 @@ export default function App() {
                                 <span className="app-detail-kicker">سنة {year}</span>
                             </div>
 
-                            <h2 className="app-search-title">ابحث باسم الشبل أو رقمه</h2>
+                            <h2 className="app-search-title">ابحث باسم الفرد</h2>
                             <input
                                 className="app-search is-lg"
                                 type="search"
-                                placeholder="اكتب اسم الشبل أو رقمه (مثلاً: ابانوب أو 1)..."
-                                aria-label="اكتب اسم الشبل أو رقمه"
+                                placeholder="اكتب اسم الفرد هنا..."
+                                aria-label="اكتب اسم الفرد"
                                 value={parentQuery}
                                 onChange={(e) => setParentQuery(e.target.value)}
                                 autoFocus
@@ -593,10 +593,10 @@ export default function App() {
                                 <p className="app-empty">جاري التحميل...</p>
                             ) : !parentCanSearch ? (
                                 <p className="app-search-hint">
-                                    اكتب حرفين على الأقل من اسم الشبل (أو اسم الأب) أو اكتب رقمه عشان يظهرلك.
+                                    اكتب حرفين على الأقل من اسم الفرد (أو اسم الأب) عشان يظهرلك.
                                 </p>
                             ) : parentMatches.length === 0 ? (
-                                <p className="app-empty">مفيش شبل بالاسم ده. تأكد من كتابة الاسم صح.</p>
+                                <p className="app-empty">مفيش فرد بالاسم ده. تأكد من كتابة الاسم صح.</p>
                             ) : (
                                 <div className="app-search-results">
                                     {parentMatches.map((boy) => {
@@ -612,7 +612,6 @@ export default function App() {
                                                     setParentStep('detail');
                                                 }}
                                             >
-                                                <span className="app-row-num">{boy.n}</span>
                                                 {boy.avatarUrl ? (
                                                     <img
                                                         className="app-row-avatar"
@@ -620,7 +619,11 @@ export default function App() {
                                                         alt={boy.name}
                                                         loading="lazy"
                                                     />
-                                                ) : null}
+                                                ) : (
+                                                    <span className="app-avatar-fallback" aria-hidden="true">
+                                                        {boy.name.trim().charAt(0)}
+                                                    </span>
+                                                )}
                                                 <span className="app-row-info">
                                                     <strong className="app-row-name">{boy.name}</strong>
                                                     <span className="app-row-sub">

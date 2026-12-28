@@ -123,7 +123,7 @@ export function RemindersPanel({
 
             <div className="app-reminder-banner">
                 <strong>
-                    تنبيه ({periodLabel}): {dueItems.length} شبل لم يسددوا بعد
+                    تنبيه ({periodLabel}): {dueItems.length} فرد لم يسددوا بعد
                 </strong>
                 <span>
                     إجمالي المطلوب في هذه الفترة:{' '}
@@ -166,7 +166,6 @@ export function RemindersPanel({
                             >
                                 <div className="app-pending-info">
                                     <div className="app-pending-head">
-                                        <span className="app-row-num">{boy.n}</span>
                                         {boy.avatarUrl ? (
                                             <img
                                                 className="app-row-avatar"
@@ -174,7 +173,11 @@ export function RemindersPanel({
                                                 alt={boy.name}
                                                 loading="lazy"
                                             />
-                                        ) : null}
+                                        ) : (
+                                            <span className="app-avatar-fallback" aria-hidden="true">
+                                                {boy.name.trim().charAt(0)}
+                                            </span>
+                                        )}
                                         <strong>{boy.name}</strong>
                                         {isSent ? <span className="app-row-badge is-done">تم الإرسال ✓</span> : null}
                                     </div>
