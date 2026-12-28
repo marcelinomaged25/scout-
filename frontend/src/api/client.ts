@@ -1,4 +1,4 @@
-import type { AppConfig, Boy, Records, YearRecords } from '../types';
+import type { AppConfig, Boy, PendingRequest, Records, YearRecords } from '../types';
 
 const TOKEN_STORAGE_KEY = 'shb-admin-token.v1';
 const API_BASE = `${(import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '')}/api`;
@@ -82,7 +82,29 @@ export const api = {
         }),
 
     getPaymentsByYear: (year: string) =>
-        request<{ year: string; records: YearRecords }>(`/payments?year=${encodeURIComponent(year)}`),
+        request<{ year: string; records: YearRecords; pending?: YearRecords }>(
+            `/payments?year=${encodeURIComponent(year)}`,
+        ),
+
+    submitPending: (boyNumber: number, year: string, months: number[], note: string) =>
+        request<{ boyNumber: number; year: string; pendingMonths: number[] }>('/payments/submit', {
+            method: 'POST',
+            body: JSON.stringify({ boyNumber, year: Number(year), months, note }),
+        }),
+
+    getPendingRequests: () => request<{ requests: PendingRequest[] }>('/payments/pending'),
+
+    approvePending: (boyNumber: number, year: string, months: number[]) =>
+        request<{ boyNumber: number; year: string; paidMonths: number[] }>('/payments/pending/approve', {
+            method: 'POST',
+            body: JSON.stringify({ boyNumber, year: Number(year), months }),
+        }),
+
+    rejectPending: (boyNumber: number, year: string, months: number[]) =>
+        request<{ boyNumber: number; year: string; rejected: number[] }>('/payments/pending/reject', {
+            method: 'POST',
+            body: JSON.stringify({ boyNumber, year: Number(year), months }),
+        }),
 
     togglePayment: (boyNumber: number, year: string, month: number) =>
         request<{ boyNumber: number; year: string; month: number; paid: boolean; months: number[] }>(

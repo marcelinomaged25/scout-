@@ -1,5 +1,5 @@
 import { config } from '../config.js';
-import type { Boy, Records, YearRecords } from '../types/index.js';
+import type { Boy, PendingRequest, Records, YearRecords } from '../types/index.js';
 
 export const useSupabase = (): boolean => Boolean(config.supabaseUrl && config.supabaseKey);
 
@@ -142,44 +142,49 @@ export const store = {
         return this.listYears();
     },
 
-    async getYearRecords(yearNum: number): Promise<YearRecords> {
+    async getYearPayments(yearNum: number): Promise<{ paid: YearRecords; pending: YearRecords }> {
+        const paid: YearRecords = {};
+        const pending: YearRecords = {};
+
         if (useSupabase()) {
             const years = await sbRest<Array<{ id: string }>>(
                 `years?select=id&label=eq.${encodeURIComponent(String(yearNum))}`,
             );
             const yearId = years[0]?.id;
-            if (!yearId) return {};
+            if (!yearId) return { paid, pending };
 
             const [boys, payments] = await Promise.all([
                 sbRest<Array<{ id: string; number: number }>>('boys?select=id,number'),
-                sbRest<Array<{ boy_id: string; month: number }>>(
-                    `payments?select=boy_id,month&year_id=eq.${encodeURIComponent(yearId)}&status=eq.paid&order=month.asc`,
+                sbRest<Array<{ boy_id: string; month: number; status: string }>>(
+                    `payments?select=boy_id,month,status&year_id=eq.${encodeURIComponent(yearId)}&order=month.asc`,
                 ),
             ]);
 
             const boyNumById = new Map(boys.map((b) => [b.id, b.number]));
-            const out: YearRecords = {};
             for (const p of payments) {
                 const num = boyNumById.get(p.boy_id);
                 if (num === undefined) continue;
                 const key = String(num);
-                if (!out[key]) out[key] = [];
-                out[key].push(p.month - 1);
+                const target = p.status === 'pending' ? pending : paid;
+                if (!target[key]) target[key] = [];
+                target[key].push(p.month - 1);
             }
-            return out;
+            return { paid, pending };
         }
 
         const db = await getLocalDb();
         const rows = db
-            .prepare('SELECT boy_number, month FROM payments WHERE year = ? ORDER BY boy_number ASC, month ASC')
-            .all(yearNum) as { boy_number: number; month: number }[];
-        const out: YearRecords = {};
+            .prepare(
+                'SELECT boy_number, month, status FROM payments WHERE year = ? ORDER BY boy_number ASC, month ASC',
+            )
+            .all(yearNum) as { boy_number: number; month: number; status: string }[];
         for (const row of rows) {
             const key = String(row.boy_number);
-            if (!out[key]) out[key] = [];
-            out[key].push(row.month);
+            const target = row.status === 'pending' ? pending : paid;
+            if (!target[key]) target[key] = [];
+            target[key].push(row.month);
         }
-        return out;
+        return { paid, pending };
     },
 
     async getAllRecords(): Promise<Records> {
@@ -209,7 +214,9 @@ export const store = {
 
         const db = await getLocalDb();
         const rows = db
-            .prepare('SELECT year, boy_number, month FROM payments ORDER BY year ASC, boy_number ASC, month ASC')
+            .prepare(
+                "SELECT year, boy_number, month FROM payments WHERE status = 'paid' ORDER BY year ASC, boy_number ASC, month ASC",
+            )
             .all() as { year: number; boy_number: number; month: number }[];
         const out: Records = {};
         for (const row of rows) {
@@ -220,6 +227,168 @@ export const store = {
             out[y][b].push(row.month);
         }
         return out;
+    },
+
+    async submitPending(
+        boyNumber: number,
+        yearNum: number,
+        months: number[],
+        note: string | null,
+    ): Promise<number[]> {
+        if (useSupabase()) {
+            return sbRpc<number[]>('scout_submit_pending', {
+                p_boy_number: boyNumber,
+                p_year: String(yearNum),
+                p_months: months,
+                p_note: note,
+            });
+        }
+
+        const db = await getLocalDb();
+        const boyExists = db.prepare('SELECT 1 FROM boys WHERE number = ?').get(boyNumber);
+        if (!boyExists) throw new Error('BOY_NOT_FOUND');
+
+        const insertStmt = db.prepare(
+            "INSERT OR IGNORE INTO payments (boy_number, year, month, status, note) VALUES (?, ?, ?, 'pending', ?)",
+        );
+        const updateNoteStmt = db.prepare(
+            "UPDATE payments SET note = ? WHERE boy_number = ? AND year = ? AND month = ? AND status = 'pending'",
+        );
+
+        for (const m of months) {
+            insertStmt.run(boyNumber, yearNum, m, note);
+            if (note) {
+                updateNoteStmt.run(note, boyNumber, yearNum, m);
+            }
+        }
+
+        return (
+            db
+                .prepare(
+                    "SELECT month FROM payments WHERE boy_number = ? AND year = ? AND status = 'pending' ORDER BY month ASC",
+                )
+                .all(boyNumber, yearNum) as { month: number }[]
+        ).map((r) => r.month);
+    },
+
+    async listPendingRequests(): Promise<PendingRequest[]> {
+        const grouped = new Map<string, PendingRequest>();
+
+        if (useSupabase()) {
+            const [years, boys, payments] = await Promise.all([
+                sbRest<Array<{ id: string; label: string }>>('years?select=id,label'),
+                sbRest<Array<{ id: string; number: number; full_name: string }>>('boys?select=id,number,full_name'),
+                sbRest<Array<{ boy_id: string; year_id: string; month: number; note: string | null }>>(
+                    'payments?select=boy_id,year_id,month,note&status=eq.pending&order=month.asc',
+                ),
+            ]);
+
+            const yearById = new Map(years.map((y) => [y.id, y.label]));
+            const boyById = new Map(boys.map((b) => [b.id, { n: b.number, name: b.full_name }]));
+
+            for (const p of payments) {
+                const yLabel = yearById.get(p.year_id);
+                const boy = boyById.get(p.boy_id);
+                if (!yLabel || !boy) continue;
+                const key = `${yLabel}:${boy.n}:${p.note ?? ''}`;
+                const existing = grouped.get(key);
+                if (existing) {
+                    existing.months.push(p.month - 1);
+                    existing.amount = existing.months.length * config.fee;
+                } else {
+                    grouped.set(key, {
+                        boyNumber: boy.n,
+                        boyName: boy.name,
+                        year: yLabel,
+                        months: [p.month - 1],
+                        note: p.note,
+                        amount: config.fee,
+                    });
+                }
+            }
+            return [...grouped.values()];
+        }
+
+        const db = await getLocalDb();
+        const rows = db
+            .prepare(
+                `SELECT p.year, p.boy_number, b.name AS boy_name, p.month, p.note
+                 FROM payments p
+                 JOIN boys b ON b.number = p.boy_number
+                 WHERE p.status = 'pending'
+                 ORDER BY p.year ASC, p.boy_number ASC, p.month ASC`,
+            )
+            .all() as Array<{
+            year: number;
+            boy_number: number;
+            boy_name: string;
+            month: number;
+            note: string | null;
+        }>;
+
+        for (const r of rows) {
+            const yLabel = String(r.year);
+            const key = `${yLabel}:${r.boy_number}:${r.note ?? ''}`;
+            const existing = grouped.get(key);
+            if (existing) {
+                existing.months.push(r.month);
+                existing.amount = existing.months.length * config.fee;
+            } else {
+                grouped.set(key, {
+                    boyNumber: r.boy_number,
+                    boyName: r.boy_name,
+                    year: yLabel,
+                    months: [r.month],
+                    note: r.note,
+                    amount: config.fee,
+                });
+            }
+        }
+        return [...grouped.values()];
+    },
+
+    async approvePending(boyNumber: number, yearNum: number, months: number[]): Promise<number[]> {
+        if (useSupabase()) {
+            return sbRpc<number[]>('scout_approve_pending', {
+                p_boy_number: boyNumber,
+                p_year: String(yearNum),
+                p_months: months,
+            });
+        }
+
+        const db = await getLocalDb();
+        const stmt = db.prepare(
+            "UPDATE payments SET status = 'paid', paid_at = datetime('now') WHERE boy_number = ? AND year = ? AND month = ? AND status = 'pending'",
+        );
+        for (const m of months) {
+            stmt.run(boyNumber, yearNum, m);
+        }
+        return (
+            db
+                .prepare(
+                    "SELECT month FROM payments WHERE boy_number = ? AND year = ? AND status = 'paid' ORDER BY month ASC",
+                )
+                .all(boyNumber, yearNum) as { month: number }[]
+        ).map((r) => r.month);
+    },
+
+    async rejectPending(boyNumber: number, yearNum: number, months: number[]): Promise<void> {
+        if (useSupabase()) {
+            await sbRpc<boolean>('scout_reject_pending', {
+                p_boy_number: boyNumber,
+                p_year: String(yearNum),
+                p_months: months,
+            });
+            return;
+        }
+
+        const db = await getLocalDb();
+        const stmt = db.prepare(
+            "DELETE FROM payments WHERE boy_number = ? AND year = ? AND month = ? AND status = 'pending'",
+        );
+        for (const m of months) {
+            stmt.run(boyNumber, yearNum, m);
+        }
     },
 
     async togglePayment(
@@ -241,25 +410,30 @@ export const store = {
             throw new Error('BOY_NOT_FOUND');
         }
         const existing = db
-            .prepare('SELECT id FROM payments WHERE boy_number = ? AND year = ? AND month = ?')
-            .get(boyNumber, yearNum, month) as { id: number } | undefined;
+            .prepare('SELECT id, status FROM payments WHERE boy_number = ? AND year = ? AND month = ?')
+            .get(boyNumber, yearNum, month) as { id: number; status: string } | undefined;
 
         let paid: boolean;
-        if (existing) {
+        if (existing && existing.status === 'paid') {
             db.prepare('DELETE FROM payments WHERE id = ?').run(existing.id);
             paid = false;
-        } else {
-            db.prepare('INSERT INTO payments (boy_number, year, month) VALUES (?, ?, ?)').run(
-                boyNumber,
-                yearNum,
-                month,
+        } else if (existing) {
+            db.prepare("UPDATE payments SET status = 'paid', paid_at = datetime('now') WHERE id = ?").run(
+                existing.id,
             );
+            paid = true;
+        } else {
+            db.prepare(
+                "INSERT INTO payments (boy_number, year, month, status) VALUES (?, ?, ?, 'paid')",
+            ).run(boyNumber, yearNum, month);
             paid = true;
         }
 
         const boyMonths = (
             db
-                .prepare('SELECT month FROM payments WHERE boy_number = ? AND year = ? ORDER BY month ASC')
+                .prepare(
+                    "SELECT month FROM payments WHERE boy_number = ? AND year = ? AND status = 'paid' ORDER BY month ASC",
+                )
                 .all(boyNumber, yearNum) as { month: number }[]
         ).map((r) => r.month);
 
@@ -285,7 +459,7 @@ export const store = {
             db.exec('DELETE FROM payments');
             const insertYearStmt = db.prepare('INSERT OR IGNORE INTO years (year) VALUES (?)');
             const insertStmt = db.prepare(
-                'INSERT OR IGNORE INTO payments (boy_number, year, month) VALUES (?, ?, ?)',
+                "INSERT OR IGNORE INTO payments (boy_number, year, month, status) VALUES (?, ?, ?, 'paid')",
             );
             for (const entry of parsed) {
                 if (validBoys.has(entry.boyNumber)) {

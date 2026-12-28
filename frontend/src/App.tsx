@@ -5,9 +5,10 @@ import { BackupPanel } from './components/BackupPanel';
 import { BoyDetail } from './components/BoyDetail';
 import { BoyList } from './components/BoyList';
 import { LoginDialog } from './components/LoginDialog';
+import { PendingPanel } from './components/PendingPanel';
 import { RosterManager } from './components/RosterManager';
 import { Stars } from './components/Stars';
-import type { AppConfig, Boy, YearRecords } from './types';
+import type { AppConfig, Boy, PendingRequest, YearRecords } from './types';
 import { DEFAULT_MONTHS, normalize } from './utils/format';
 
 const FALLBACK_CONFIG: AppConfig = {
@@ -28,6 +29,8 @@ export default function App() {
     const [years, setYears] = useState<string[]>(['2027']);
     const [year, setYear] = useState('2027');
     const [yearRecords, setYearRecords] = useState<YearRecords>({});
+    const [yearPending, setYearPending] = useState<YearRecords>({});
+    const [pendingRequests, setPendingRequests] = useState<PendingRequest[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
 
@@ -40,6 +43,16 @@ export default function App() {
     const loadPayments = useCallback(async (targetYear: string) => {
         const res = await api.getPaymentsByYear(targetYear);
         setYearRecords(res.records);
+        setYearPending(res.pending ?? {});
+    }, []);
+
+    const loadPendingRequests = useCallback(async () => {
+        try {
+            const res = await api.getPendingRequests();
+            setPendingRequests(res.requests);
+        } catch {
+            // ignore if not admin
+        }
     }, []);
 
     useEffect(() => {
@@ -65,6 +78,11 @@ export default function App() {
                 setYears(initialYears);
                 setYear(initialYear);
                 setYearRecords(paymentsRes.records);
+                setYearPending(paymentsRes.pending ?? {});
+                if (authRes.admin) {
+                    const pendingRes = await api.getPendingRequests();
+                    if (!cancelled) setPendingRequests(pendingRes.requests);
+                }
                 if (boysRes.boys.length > 0) {
                     setSelectedBoy(boysRes.boys[0].n);
                 }
@@ -115,19 +133,53 @@ export default function App() {
         [year, handleYearChange],
     );
 
-    const handleLogin = useCallback(async (code: string) => {
-        const res = await api.login(code);
-        setStoredToken(res.token);
-        setAdmin(true);
-        setAdminTab('payments');
-        setShowLogin(false);
-    }, []);
+    const handleLogin = useCallback(
+        async (code: string) => {
+            const res = await api.login(code);
+            setStoredToken(res.token);
+            setAdmin(true);
+            setAdminTab('payments');
+            setShowLogin(false);
+            await loadPendingRequests();
+        },
+        [loadPendingRequests],
+    );
 
     const handleLogout = useCallback(() => {
         setStoredToken(null);
         setAdmin(false);
         setAdminTab('payments');
+        setPendingRequests([]);
     }, []);
+
+    const handleSubmitPending = useCallback(
+        async (boyNumber: number, pickedMonths: number[], note: string) => {
+            const res = await api.submitPending(boyNumber, year, pickedMonths, note);
+            setYearPending((prev) => ({ ...prev, [String(boyNumber)]: res.pendingMonths }));
+            setPicks((prev) => {
+                const next = { ...prev };
+                delete next[String(boyNumber)];
+                return next;
+            });
+        },
+        [year],
+    );
+
+    const handleApprovePending = useCallback(
+        async (req: PendingRequest) => {
+            await api.approvePending(req.boyNumber, req.year, req.months);
+            await Promise.all([loadPayments(year), loadPendingRequests()]);
+        },
+        [year, loadPayments, loadPendingRequests],
+    );
+
+    const handleRejectPending = useCallback(
+        async (req: PendingRequest) => {
+            await api.rejectPending(req.boyNumber, req.year, req.months);
+            await Promise.all([loadPayments(year), loadPendingRequests()]);
+        },
+        [year, loadPayments, loadPendingRequests],
+    );
 
     const handleAddBoy = useCallback(async (name: string) => {
         const { boy } = await api.addBoy(name);
@@ -170,6 +222,14 @@ export default function App() {
                         else delete next[String(boyNumber)];
                         return next;
                     });
+                    setYearPending((prev) => {
+                        const list = (prev[String(boyNumber)] ?? []).filter((m) => m !== month);
+                        const next = { ...prev };
+                        if (list.length) next[String(boyNumber)] = list;
+                        else delete next[String(boyNumber)];
+                        return next;
+                    });
+                    void loadPendingRequests();
                 } catch (err) {
                     setError(err instanceof Error ? err.message : 'تعذر تحديث حالة الدفع.');
                 }
@@ -177,7 +237,8 @@ export default function App() {
             }
 
             const paid = yearRecords[String(boyNumber)] ?? [];
-            if (paid.includes(month)) return;
+            const pend = yearPending[String(boyNumber)] ?? [];
+            if (paid.includes(month) || pend.includes(month)) return;
             setPicks((previous) => {
                 const set = new Set(previous[String(boyNumber)] ?? []);
                 if (set.has(month)) set.delete(month);
@@ -185,7 +246,7 @@ export default function App() {
                 return { ...previous, [String(boyNumber)]: [...set].sort((a, b) => a - b) };
             });
         },
-        [admin, year, yearRecords],
+        [admin, year, yearRecords, yearPending, loadPendingRequests],
     );
 
     const visibleBoys = useMemo(() => {
@@ -281,6 +342,7 @@ export default function App() {
                         totalMonths={boys.length * config.months.length}
                         doneBoys={doneBoys}
                         boysCount={boys.length}
+                        pendingCount={pendingRequests.length}
                         activeTab={adminTab}
                         onTabChange={setAdminTab}
                     />
@@ -289,6 +351,15 @@ export default function App() {
                 {loading ? (
                     <div className="app-card-box">
                         <p className="app-empty">جاري تحميل بيانات الفريق...</p>
+                    </div>
+                ) : admin && adminTab === 'pending' ? (
+                    <div className="app-card-box">
+                        <PendingPanel
+                            requests={pendingRequests}
+                            months={config.months}
+                            onApprove={handleApprovePending}
+                            onReject={handleRejectPending}
+                        />
                     </div>
                 ) : admin && adminTab === 'roster' ? (
                     <div className="app-card-box">
@@ -326,6 +397,7 @@ export default function App() {
                             <BoyDetail
                                 boy={activeBoy}
                                 paid={yearRecords[String(activeBoy.n)] ?? []}
+                                pending={yearPending[String(activeBoy.n)] ?? []}
                                 picked={picks[String(activeBoy.n)] ?? []}
                                 admin={admin}
                                 year={year}
@@ -333,6 +405,9 @@ export default function App() {
                                 months={config.months}
                                 instapayUrl={config.instapayUrl}
                                 onToggle={(month) => handleToggleMonth(activeBoy.n, month)}
+                                onSubmitPending={(pickedMonths, note) =>
+                                    handleSubmitPending(activeBoy.n, pickedMonths, note)
+                                }
                                 onBack={() => setMobileDetailOpen(false)}
                             />
                         ) : (

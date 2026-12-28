@@ -746,6 +746,17 @@ select:focus-visible {
     font-weight: 800;
 }
 
+.app-month.is-pending {
+    background: var(--surface-page);
+    border-style: dashed;
+    color: var(--ink);
+}
+
+.app-month.is-pending .app-month-sub {
+    color: var(--scout-red);
+    font-weight: 800;
+}
+
 .app-month.is-picked {
     background: var(--yellow);
     color: var(--ink);
@@ -783,6 +794,119 @@ select:focus-visible {
     background: var(--panel);
     border: 2px solid var(--border);
     box-shadow: var(--shadow-sm);
+}
+
+.app-pay-top {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.app-confirm-row {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding-top: 12px;
+    border-top: 2px dashed var(--border);
+}
+
+.app-btn-confirm {
+    min-height: 44px;
+    padding: 0 18px;
+    border-radius: 0;
+    border: 2px solid var(--border);
+    background: var(--yellow);
+    color: var(--ink);
+    font-size: 14px;
+    font-weight: 900;
+    box-shadow: var(--shadow-sm);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.app-btn-confirm:hover:not(:disabled) {
+    background: var(--yellow-hover);
+    transform: translateY(-2px);
+    box-shadow: var(--shadow);
+}
+
+.app-btn-confirm:active:not(:disabled) {
+    transform: translate(1px, 1px);
+    box-shadow: none;
+}
+
+.app-btn-confirm:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.app-pending-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.app-pending-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+    padding: 14px 16px;
+    border: 2px solid var(--border);
+    background: var(--panel);
+    box-shadow: var(--shadow-sm);
+}
+
+.app-pending-info {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.app-pending-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.app-pending-detail {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.app-pending-note {
+    margin: 0;
+    font-size: 13px;
+    color: var(--muted);
+    font-weight: 600;
+}
+
+.app-pending-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.app-btn-approve {
+    min-height: 36px;
+    padding: 0 16px;
+    border-radius: 0;
+    border: 2px solid var(--border);
+    background: var(--success-soft);
+    color: var(--success);
+    font-size: 13px;
+    font-weight: 900;
+    box-shadow: var(--shadow-sm);
+    cursor: pointer;
+}
+
+.app-btn-approve:hover:not(:disabled) {
+    background: var(--success);
+    color: #ffffff;
 }
 
 .app-pay-info {
@@ -1085,7 +1209,7 @@ select:focus-visible {
         grid-template-columns: repeat(4, minmax(0, 1fr));
     }
 
-    .app-pay-bar {
+    .app-pay-top {
         flex-direction: row;
         align-items: center;
         justify-content: space-between;

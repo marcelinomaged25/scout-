@@ -20,6 +20,16 @@ export function getDb(): DatabaseSync {
     const schemaSql = fs.readFileSync(config.schemaPath, 'utf-8');
     db.exec(schemaSql);
 
+    // Safe migration for existing local SQLite databases
+    const cols = db.prepare('PRAGMA table_info(payments)').all() as Array<{ name: string }>;
+    const colNames = new Set(cols.map((c) => c.name));
+    if (!colNames.has('status')) {
+        db.exec("ALTER TABLE payments ADD COLUMN status TEXT NOT NULL DEFAULT 'paid'");
+    }
+    if (!colNames.has('note')) {
+        db.exec('ALTER TABLE payments ADD COLUMN note TEXT');
+    }
+
     const row = db.prepare('SELECT COUNT(*) AS count FROM boys').get() as { count: number };
     if (row.count === 0 && fs.existsSync(config.seedPath)) {
         const seedSql = fs.readFileSync(config.seedPath, 'utf-8');

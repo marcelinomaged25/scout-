@@ -13,3 +13,12 @@ export interface AppConfig {
     instapayHandle: string;
     instapayUrl: string;
 }
+
+export interface PendingRequest {
+    boyNumber: number;
+    boyName: string;
+    year: string;
+    months: number[];
+    note: string | null;
+    amount: number;
+}

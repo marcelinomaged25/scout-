@@ -5,6 +5,40 @@ import { requireAdmin } from '../middleware/auth.js';
 
 export const paymentsRouter = Router();
 
+const SUBMIT_WINDOW_MS = 1000 * 60 * 15;
+const MAX_SUBMITS = 20;
+const submitAttempts = new Map<string, { count: number; resetAt: number }>();
+
+function checkSubmitRateLimit(ip: string): boolean {
+    const now = Date.now();
+    const rec = submitAttempts.get(ip);
+    if (!rec || now > rec.resetAt) {
+        submitAttempts.set(ip, { count: 1, resetAt: now + SUBMIT_WINDOW_MS });
+        return true;
+    }
+    if (rec.count >= MAX_SUBMITS) return false;
+    rec.count += 1;
+    return true;
+}
+
+function parseMonths(raw: unknown): number[] {
+    if (!Array.isArray(raw)) return [];
+    return [
+        ...new Set(
+            raw.filter(
+                (m): m is number =>
+                    typeof m === 'number' && Number.isInteger(m) && m >= 0 && m < config.months.length,
+            ),
+        ),
+    ].sort((a, b) => a - b);
+}
+
+function sanitizeNote(raw: unknown): string | null {
+    if (typeof raw !== 'string') return null;
+    const clean = raw.replace(/[\u0000-\u001F\u007F]/g, '').replace(/\s+/g, ' ').trim().slice(0, 120);
+    return clean || null;
+}
+
 paymentsRouter.get('/', async (req, res, next) => {
     try {
         const yearParam = req.query.year;
@@ -14,13 +48,95 @@ paymentsRouter.get('/', async (req, res, next) => {
                 res.status(400).json({ error: 'السنة غير صحيحة.' });
                 return;
             }
-            const records = await store.getYearRecords(year);
-            res.json({ year: String(year), records });
+            const { paid, pending } = await store.getYearPayments(year);
+            res.json({ year: String(year), records: paid, pending });
             return;
         }
 
         const records = await store.getAllRecords();
         res.json({ records });
+    } catch (err) {
+        next(err);
+    }
+});
+
+paymentsRouter.post('/submit', async (req, res, next) => {
+    try {
+        const ip = req.ip ?? 'unknown';
+        if (!checkSubmitRateLimit(ip)) {
+            res.status(429).json({ error: 'طلبات كثيرة. استنى شوية وجرّب تاني.' });
+            return;
+        }
+
+        const boyNumber = Number(req.body?.boyNumber);
+        const year = Number(req.body?.year);
+        const months = parseMonths(req.body?.months);
+        const note = sanitizeNote(req.body?.note);
+
+        if (!Number.isInteger(boyNumber) || boyNumber <= 0) {
+            res.status(400).json({ error: 'رقم الشبل غير صحيح.' });
+            return;
+        }
+        if (!Number.isInteger(year) || year < MIN_YEAR || year > MAX_YEAR) {
+            res.status(400).json({ error: 'السنة غير صحيحة.' });
+            return;
+        }
+        if (months.length === 0) {
+            res.status(400).json({ error: 'اختار شهر واحد على الأقل.' });
+            return;
+        }
+
+        const pendingMonths = await store.submitPending(boyNumber, year, months, note);
+        res.status(201).json({ boyNumber, year: String(year), pendingMonths });
+    } catch (err) {
+        if (err instanceof Error && (err.message === 'BOY_NOT_FOUND' || err.message.includes('Boy not found'))) {
+            res.status(404).json({ error: 'الشبل مش موجود.' });
+            return;
+        }
+        next(err);
+    }
+});
+
+paymentsRouter.get('/pending', requireAdmin, async (_req, res, next) => {
+    try {
+        const requests = await store.listPendingRequests();
+        res.json({ requests });
+    } catch (err) {
+        next(err);
+    }
+});
+
+paymentsRouter.post('/pending/approve', requireAdmin, async (req, res, next) => {
+    try {
+        const boyNumber = Number(req.body?.boyNumber);
+        const year = Number(req.body?.year);
+        const months = parseMonths(req.body?.months);
+
+        if (!Number.isInteger(boyNumber) || boyNumber <= 0 || !Number.isInteger(year) || months.length === 0) {
+            res.status(400).json({ error: 'بيانات الطلب غير صحيحة.' });
+            return;
+        }
+
+        const paidMonths = await store.approvePending(boyNumber, year, months);
+        res.json({ boyNumber, year: String(year), paidMonths });
+    } catch (err) {
+        next(err);
+    }
+});
+
+paymentsRouter.post('/pending/reject', requireAdmin, async (req, res, next) => {
+    try {
+        const boyNumber = Number(req.body?.boyNumber);
+        const year = Number(req.body?.year);
+        const months = parseMonths(req.body?.months);
+
+        if (!Number.isInteger(boyNumber) || boyNumber <= 0 || !Number.isInteger(year) || months.length === 0) {
+            res.status(400).json({ error: 'بيانات الطلب غير صحيحة.' });
+            return;
+        }
+
+        await store.rejectPending(boyNumber, year, months);
+        res.json({ boyNumber, year: String(year), rejected: months });
     } catch (err) {
         next(err);
     }
@@ -100,14 +216,7 @@ paymentsRouter.post('/restore', requireAdmin, async (req, res, next) => {
                     return;
                 }
                 const boyNum = Number(boyKey);
-                const uniqueMonths = [
-                    ...new Set(
-                        months.filter(
-                            (m): m is number =>
-                                typeof m === 'number' && Number.isInteger(m) && m >= 0 && m < config.months.length,
-                        ),
-                    ),
-                ];
+                const uniqueMonths = parseMonths(months);
                 for (const m of uniqueMonths) {
                     parsed.push({ year: yearNum, boyNumber: boyNum, month: m });
                 }

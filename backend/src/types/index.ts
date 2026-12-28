@@ -6,10 +6,11 @@ export interface Boy {
 export type YearRecords = Record<string, number[]>;
 export type Records = Record<string, YearRecords>;
 
-export interface AppConfig {
-    fee: number;
-    months: readonly string[];
-    yearFee: number;
-    instapayNumber: string;
-    instapayUrl: string;
+export interface PendingRequest {
+    boyNumber: number;
+    boyName: string;
+    year: string;
+    months: number[];
+    note: string | null;
+    amount: number;
 }
