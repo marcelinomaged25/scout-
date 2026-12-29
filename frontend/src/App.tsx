@@ -662,7 +662,7 @@ export default function App() {
                                 </button>
                                 <div className="app-section-bar-title">
                                     <h2>تليجرام والقادة</h2>
-                                    <span className="app-section-bar-pill">خاص بمارسيلينو فقط</span>
+                                    <span className="app-section-bar-pill">خاص بمارسلينو فقط</span>
                                 </div>
                             </div>
                             <div className="app-card-box">

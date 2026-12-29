@@ -130,7 +130,7 @@ export function requireAdmin(req: Request, res: Response, next: NextFunction): v
         res.status(401).json({ error: 'مطلوب تسجيل دخول الخادم.' });
         return;
     }
-    req.leaderName = session.leaderName ?? 'ماريسيلينو ماجد';
+    req.leaderName = session.leaderName ?? 'مارسلينو ماجد';
     req.leaderRole = session.role ?? 'owner';
     next();
 }
@@ -138,7 +138,7 @@ export function requireAdmin(req: Request, res: Response, next: NextFunction): v
 export function requireOwner(req: Request, res: Response, next: NextFunction): void {
     requireAdmin(req, res, () => {
         if (req.leaderRole !== 'owner') {
-            res.status(403).json({ error: 'الصلاحية دي متاحة لمارسيلينو (القائد الرئيسي) فقط.' });
+            res.status(403).json({ error: 'الصلاحية دي متاحة لمارسلينو (القائد الرئيسي) فقط.' });
             return;
         }
         next();

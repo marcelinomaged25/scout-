@@ -51,7 +51,7 @@ expensesRouter.post('/', async (req, res, next) => {
             return;
         }
 
-        const leaderName = req.leaderName ?? 'ماريسيلينو ماجد';
+        const leaderName = req.leaderName ?? 'مارسلينو ماجد';
         const expense = await store.addExpense(year, title, amount, category, leaderName, kind);
 
         await Promise.allSettled([
@@ -90,7 +90,7 @@ expensesRouter.delete('/:id', async (req, res, next) => {
             return;
         }
 
-        const leaderName = req.leaderName ?? 'ماريسيلينو ماجد';
+        const leaderName = req.leaderName ?? 'مارسلينو ماجد';
         await store.addAudit(leaderName, 'حذف حركة من الخزنة', `حذف الحركة #${id}`).catch(() => {});
 
         res.json({ deleted: true, id });

@@ -37,7 +37,7 @@ leadersRouter.post('/', async (req, res, next) => {
 
         const leader = await store.addLeader(name, password, 'leader');
 
-        const leaderName = req.leaderName ?? 'ماريسيلينو ماجد';
+        const leaderName = req.leaderName ?? 'مارسلينو ماجد';
         await store.addAudit(leaderName, 'إضافة خادم', `إضافة الخادم ${name}`).catch(() => {});
 
         res.status(201).json({ leader });
@@ -69,7 +69,7 @@ leadersRouter.delete('/:id', async (req, res, next) => {
             return;
         }
 
-        const leaderName = req.leaderName ?? 'ماريسيلينو ماجد';
+        const leaderName = req.leaderName ?? 'مارسلينو ماجد';
         await store.addAudit(leaderName, 'حذف خادم', `حذف الخادم #${id}`).catch(() => {});
 
         res.json({ deleted: true, id });

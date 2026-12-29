@@ -3378,3 +3378,8 @@ textarea.app-input,
 }
 
 
+
+/* Login/modal fields: don't stretch vertically inside the column modal */
+.app-modal .app-field {
+    flex: none;
+}

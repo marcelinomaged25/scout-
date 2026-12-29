@@ -27,6 +27,8 @@ function normalizeName(raw: string): string {
 
 const OWNER_ALIASES = new Set(
     [
+        'مارسلينو',
+        'مارسلينو ماجد',
         'مارسيلينو',
         'ماريسيلينو',
         'مارسيليانو',
@@ -87,7 +89,7 @@ authRouter.post('/login', async (req, res, next) => {
             OWNER_ALIASES.has(normalizedInputName) &&
             safeCompareSecret(password, config.adminCode)
         ) {
-            matchedLeader = { name: 'ماريسيلينو ماجد', role: 'owner' };
+            matchedLeader = { name: 'مارسلينو ماجد', role: 'owner' };
         }
 
         if (!matchedLeader) {
