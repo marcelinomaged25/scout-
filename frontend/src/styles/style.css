@@ -2548,3 +2548,51 @@ select:focus-visible {
         grid-template-columns: 1fr;
     }
 }
+
+
+/* ── Header Notification Bell Button ───────────────────────────────────── */
+.app-bell-btn {
+    position: relative;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 2px solid var(--border);
+    background: var(--panel);
+    color: var(--ink);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: var(--shadow-sm);
+    cursor: pointer;
+    transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.12s ease;
+}
+
+.app-bell-btn:hover {
+    background: var(--scout-gold-soft);
+    transform: translateY(-2px);
+    box-shadow: var(--shadow);
+}
+
+.app-bell-btn.is-active {
+    background: var(--scout-red);
+    color: #ffffff;
+}
+
+.app-bell-badge {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 5px;
+    border-radius: 999px;
+    border: 2px solid var(--border);
+    background: var(--scout-gold);
+    color: #ffffff;
+    font-size: 11px;
+    font-weight: 900;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}

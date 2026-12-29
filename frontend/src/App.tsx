@@ -479,9 +479,46 @@ export default function App() {
 
                     <div className="app-header-actions">
                         {admin ? (
-                            <button type="button" className="app-header-btn is-admin" onClick={handleLogout}>
-                                خروج القائد
-                            </button>
+                            <>
+                                <button
+                                    type="button"
+                                    className={`app-bell-btn${adminTab === 'reminders' ? ' is-active' : ''}`}
+                                    aria-label={
+                                        remindersCount > 0
+                                            ? `التنبيهات (${remindersCount})`
+                                            : 'التنبيهات'
+                                    }
+                                    title={
+                                        remindersCount > 0
+                                            ? `التنبيهات (${remindersCount})`
+                                            : 'التنبيهات'
+                                    }
+                                    onClick={() =>
+                                        setAdminTab((prev) => (prev === 'reminders' ? 'payments' : 'reminders'))
+                                    }
+                                >
+                                    <svg
+                                        width="20"
+                                        height="20"
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        strokeWidth="2.3"
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                        aria-hidden="true"
+                                    >
+                                        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                                        <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                                    </svg>
+                                    {remindersCount > 0 ? (
+                                        <span className="app-bell-badge">{remindersCount}</span>
+                                    ) : null}
+                                </button>
+                                <button type="button" className="app-header-btn is-admin" onClick={handleLogout}>
+                                    خروج القائد
+                                </button>
+                            </>
                         ) : (
                             <button
                                 type="button"
@@ -517,7 +554,6 @@ export default function App() {
                             doneBoys={doneBoys}
                             boysCount={boys.length}
                             pendingCount={pendingRequests.length}
-                            remindersCount={remindersCount}
                             activeTab={adminTab}
                             onTabChange={(nextTab) => {
                                 setAdminTab(nextTab);

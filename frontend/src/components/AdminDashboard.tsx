@@ -16,7 +16,6 @@ export function AdminDashboard({
     doneBoys,
     boysCount,
     pendingCount,
-    remindersCount,
     activeTab,
     onTabChange,
     onCopyMonthlySummary,
@@ -33,7 +32,6 @@ export function AdminDashboard({
     doneBoys: number;
     boysCount: number;
     pendingCount: number;
-    remindersCount: number;
     activeTab: AdminTab;
     onTabChange: (tab: AdminTab) => void;
     onCopyMonthlySummary: () => Promise<void>;
@@ -66,10 +64,6 @@ export function AdminDashboard({
                 <div className="app-admin-tabs" role="tablist">
                     {[
                         { id: 'payments' as const, label: 'تسجيل الدفع' },
-                        {
-                            id: 'reminders' as const,
-                            label: remindersCount > 0 ? `التنبيهات (${remindersCount})` : 'التنبيهات',
-                        },
                         {
                             id: 'pending' as const,
                             label: pendingCount > 0 ? `طلبات التأكيد (${pendingCount})` : 'طلبات التأكيد',
