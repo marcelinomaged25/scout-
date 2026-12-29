@@ -1,15 +1,11 @@
 import { Router } from 'express';
 import { store } from '../db/store.js';
-import { requireAdmin } from '../middleware/auth.js';
+import { requireAdmin, requireOwner } from '../middleware/auth.js';
+import { sanitizeText } from '../utils/sanitize.js';
 
 export const leadersRouter = Router();
 
 leadersRouter.use(requireAdmin);
-
-function sanitizeName(raw: unknown): string {
-    if (typeof raw !== 'string') return '';
-    return raw.replace(/[\u0000-\u001F\u007F]/g, '').replace(/\s+/g, ' ').trim();
-}
 
 leadersRouter.get('/', async (_req, res, next) => {
     try {
@@ -20,9 +16,9 @@ leadersRouter.get('/', async (_req, res, next) => {
     }
 });
 
-leadersRouter.post('/', async (req, res, next) => {
+leadersRouter.post('/', requireOwner, async (req, res, next) => {
     try {
-        const name = sanitizeName(req.body?.name);
+        const name = sanitizeText(req.body?.name, 60);
         const code = typeof req.body?.code === 'string' ? req.body.code.trim() : '';
 
         if (name.length < 2 || name.length > 60) {
@@ -36,8 +32,8 @@ leadersRouter.post('/', async (req, res, next) => {
 
         const leader = await store.addLeader(name, code, 'leader');
 
-        const leaderName = req.leaderName ?? 'القائد الرئيسي';
-        void store.addAudit(leaderName, 'إضافة قائد', `إضافة القائد ${name}`).catch(() => {});
+        const leaderName = req.leaderName ?? 'ماريسيلينو ماجد';
+        await store.addAudit(leaderName, 'إضافة قائد', `إضافة القائد ${name}`).catch(() => {});
 
         res.status(201).json({ leader });
     } catch (err) {
@@ -54,9 +50,9 @@ leadersRouter.post('/', async (req, res, next) => {
     }
 });
 
-leadersRouter.delete('/:id', async (req, res, next) => {
+leadersRouter.delete('/:id', requireOwner, async (req, res, next) => {
     try {
-        const id = (req.params.id ?? '').trim();
+        const id = String(req.params.id ?? '').trim();
         if (!id) {
             res.status(400).json({ error: 'معرف القائد غير صحيح.' });
             return;
@@ -68,8 +64,8 @@ leadersRouter.delete('/:id', async (req, res, next) => {
             return;
         }
 
-        const leaderName = req.leaderName ?? 'القائد الرئيسي';
-        void store.addAudit(leaderName, 'حذف قائد', `حذف القائد #${id}`).catch(() => {});
+        const leaderName = req.leaderName ?? 'ماريسيلينو ماجد';
+        await store.addAudit(leaderName, 'حذف قائد', `حذف القائد #${id}`).catch(() => {});
 
         res.json({ deleted: true, id });
     } catch (err) {

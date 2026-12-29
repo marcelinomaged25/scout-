@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import type { NextFunction, Request, Response } from 'express';
 import { config } from '../config.js';
 import type { LeaderRole } from '../types/index.js';
+import { createRateLimiter } from '../utils/rateLimit.js';
 
 export type AdminRequest = Request & {
     leaderName?: string;
@@ -24,10 +25,7 @@ export interface AdminSession {
 }
 
 const TOKEN_TTL_MS = 1000 * 60 * 60 * 24 * 14; // 14 days
-const LOGIN_WINDOW_MS = 1000 * 60 * 15; // 15 minutes
-const MAX_LOGIN_ATTEMPTS = 8;
-
-const loginAttempts = new Map<string, { count: number; resetAt: number }>();
+const loginLimiter = createRateLimiter(1000 * 60 * 15, 8);
 
 function sign(payload: string): string {
     return crypto.createHmac('sha256', config.tokenSecret).update(payload).digest('hex');
@@ -47,26 +45,15 @@ export function safeCompareSecret(input: string, expected: string): boolean {
 }
 
 export function checkLoginRateLimit(ip: string): boolean {
-    const now = Date.now();
-    const record = loginAttempts.get(ip);
-    if (!record || now > record.resetAt) {
-        return true;
-    }
-    return record.count < MAX_LOGIN_ATTEMPTS;
+    return loginLimiter.check(ip);
 }
 
 export function recordFailedLogin(ip: string): void {
-    const now = Date.now();
-    const record = loginAttempts.get(ip);
-    if (!record || now > record.resetAt) {
-        loginAttempts.set(ip, { count: 1, resetAt: now + LOGIN_WINDOW_MS });
-    } else {
-        record.count += 1;
-    }
+    loginLimiter.record(ip);
 }
 
 export function clearFailedLogins(ip: string): void {
-    loginAttempts.delete(ip);
+    loginLimiter.reset(ip);
 }
 
 export function createAdminToken(leaderName = 'القائد الرئيسي', role: LeaderRole = 'owner'): string {
@@ -143,7 +130,17 @@ export function requireAdmin(req: Request, res: Response, next: NextFunction): v
         res.status(401).json({ error: 'مطلوب تسجيل دخول القائد.' });
         return;
     }
-    req.leaderName = session.leaderName ?? 'القائد الرئيسي';
+    req.leaderName = session.leaderName ?? 'ماريسيلينو ماجد';
     req.leaderRole = session.role ?? 'owner';
     next();
+}
+
+export function requireOwner(req: Request, res: Response, next: NextFunction): void {
+    requireAdmin(req, res, () => {
+        if (req.leaderRole !== 'owner') {
+            res.status(403).json({ error: 'الصلاحية دي متاحة للقائد الرئيسي فقط.' });
+            return;
+        }
+        next();
+    });
 }

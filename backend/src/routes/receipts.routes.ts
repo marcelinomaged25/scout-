@@ -5,6 +5,8 @@ import { fileURLToPath } from 'node:url';
 import { Router } from 'express';
 import { config } from '../config.js';
 import { useSupabase } from '../db/store.js';
+import { createRateLimiter } from '../utils/rateLimit.js';
+import { verifyImageMagicBytes } from '../utils/sanitize.js';
 
 export const receiptsRouter = Router();
 
@@ -12,9 +14,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const localUploadsDir = path.resolve(__dirname, '..', '..', 'uploads', 'receipts');
 
 const MAX_BYTES = 2 * 1024 * 1024; // 2MB
-const UPLOAD_WINDOW_MS = 1000 * 60 * 15; // 15 minutes
-const MAX_UPLOADS = 15;
-const uploadAttempts = new Map<string, { count: number; resetAt: number }>();
+const uploadLimiter = createRateLimiter(1000 * 60 * 15, 15);
 
 const DATA_URL_REGEX = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=\s]+)$/;
 const FILENAME_REGEX = /^[a-zA-Z0-9_-]+\.(jpg|png|webp)$/;
@@ -31,22 +31,10 @@ const EXT_TO_MIME: Record<string, string> = {
     webp: 'image/webp',
 };
 
-function checkUploadRateLimit(ip: string): boolean {
-    const now = Date.now();
-    const rec = uploadAttempts.get(ip);
-    if (!rec || now > rec.resetAt) {
-        uploadAttempts.set(ip, { count: 1, resetAt: now + UPLOAD_WINDOW_MS });
-        return true;
-    }
-    if (rec.count >= MAX_UPLOADS) return false;
-    rec.count += 1;
-    return true;
-}
-
 receiptsRouter.post('/', async (req, res, next) => {
     try {
         const ip = req.ip ?? 'unknown';
-        if (!checkUploadRateLimit(ip)) {
+        if (!uploadLimiter.consume(ip)) {
             res.status(429).json({ error: 'تم رفع صور كتير. استنى شوية وجرّب تاني.' });
             return;
         }
@@ -75,6 +63,10 @@ receiptsRouter.post('/', async (req, res, next) => {
         }
         if (buffer.length > MAX_BYTES) {
             res.status(413).json({ error: 'حجم الصورة أكبر من الحد المسموح (2 ميجابايت).' });
+            return;
+        }
+        if (!verifyImageMagicBytes(buffer, mimeType)) {
+            res.status(400).json({ error: 'ملف الصورة غير صالح أو تالف. استخدم صورة JPG أو PNG أو WebP حقيقية.' });
             return;
         }
 

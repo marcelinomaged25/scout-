@@ -3,15 +3,11 @@ import { getActiveYear, MAX_YEAR, MIN_YEAR } from '../config.js';
 import { store } from '../db/store.js';
 import { requireAdmin } from '../middleware/auth.js';
 import { telegramService } from '../services/telegram.js';
+import { sanitizeText } from '../utils/sanitize.js';
 
 export const expensesRouter = Router();
 
 expensesRouter.use(requireAdmin);
-
-function sanitizeText(raw: unknown, maxLen: number): string {
-    if (typeof raw !== 'string') return '';
-    return raw.replace(/[\u0000-\u001F\u007F]/g, '').replace(/\s+/g, ' ').trim().slice(0, maxLen);
-}
 
 expensesRouter.get('/', async (req, res, next) => {
     try {
@@ -94,8 +90,8 @@ expensesRouter.delete('/:id', async (req, res, next) => {
             return;
         }
 
-        const leaderName = req.leaderName ?? 'القائد الرئيسي';
-        void store.addAudit(leaderName, 'حذف مصروف', `حذف مصروف #${id}`).catch(() => {});
+        const leaderName = req.leaderName ?? 'ماريسيلينو ماجد';
+        await store.addAudit(leaderName, 'حذف حركة من الخزنة', `حذف الحركة #${id}`).catch(() => {});
 
         res.json({ deleted: true, id });
     } catch (err) {
