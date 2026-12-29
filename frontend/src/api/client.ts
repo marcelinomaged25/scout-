@@ -20,7 +20,12 @@ const API_BASE = `${(import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '')}/ap
 
 export function getStoredToken(): string | null {
     try {
-        return window.localStorage.getItem(TOKEN_STORAGE_KEY);
+        window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+    } catch {
+        // Ignore storage errors
+    }
+    try {
+        return window.sessionStorage.getItem(TOKEN_STORAGE_KEY);
     } catch {
         return null;
     }
@@ -28,8 +33,13 @@ export function getStoredToken(): string | null {
 
 export function setStoredToken(token: string | null) {
     try {
-        if (token) window.localStorage.setItem(TOKEN_STORAGE_KEY, token);
-        else window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+        window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+    } catch {
+        // Ignore storage errors
+    }
+    try {
+        if (token) window.sessionStorage.setItem(TOKEN_STORAGE_KEY, token);
+        else window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
     } catch {
         // Ignore storage errors
     }
