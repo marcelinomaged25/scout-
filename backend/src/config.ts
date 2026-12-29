@@ -50,7 +50,7 @@ export const config = {
     months: MONTHS,
     instapayHandle: process.env.INSTAPAY_HANDLE ?? 'marcelino_maged@instapay',
     instapayUrl: process.env.INSTAPAY_URL ?? 'https://ipn.eg/S/marcelino_maged/instapay/9aNmmZ',
-    adminCode: process.env.ADMIN_CODE ?? '4420',
+    adminCode: process.env.ADMIN_CODE ?? '2020',
     tokenSecret,
     corsOrigins,
     supabaseUrl: (process.env.SUPABASE_URL ?? '').replace(/\/+$/, ''),

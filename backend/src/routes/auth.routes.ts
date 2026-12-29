@@ -30,8 +30,10 @@ authRouter.post('/login', async (req, res, next) => {
         }
 
         let matchedLeader: { name: string; role: LeaderRole } | null = null;
+        let hasDbLeaders = false;
         try {
             const leaders = await store.listLeadersWithCodes();
+            hasDbLeaders = leaders.some((l) => l.active);
             for (const leader of leaders) {
                 if (leader.active && safeCompareSecret(code, leader.code)) {
                     matchedLeader = { name: leader.name, role: leader.role };
@@ -42,8 +44,8 @@ authRouter.post('/login', async (req, res, next) => {
             // Fallback to config.adminCode if leaders lookup fails
         }
 
-        if (!matchedLeader && safeCompareSecret(code, config.adminCode)) {
-            matchedLeader = { name: 'القائد الرئيسي', role: 'owner' };
+        if (!matchedLeader && !hasDbLeaders && safeCompareSecret(code, config.adminCode)) {
+            matchedLeader = { name: 'ماريسيلينو ماجد', role: 'owner' };
         }
 
         if (!matchedLeader) {

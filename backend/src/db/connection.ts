@@ -64,7 +64,7 @@ export function getDb(): DatabaseSync {
 
     const leadersRow = db.prepare('SELECT COUNT(*) AS count FROM leaders').get() as { count: number };
     if (leadersRow.count === 0) {
-        db.prepare("INSERT OR IGNORE INTO leaders (name, code, role, active) VALUES ('القائد الرئيسي', ?, 'owner', 1)").run(
+        db.prepare("INSERT OR IGNORE INTO leaders (name, code, role, active) VALUES ('ماريسيلينو ماجد', ?, 'owner', 1)").run(
             config.adminCode,
         );
     }
