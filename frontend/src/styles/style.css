@@ -13,6 +13,9 @@
     --yellow: #ff407d;
     --yellow-hover: #e82d69;
     --pink-soft: #ffe4ed;
+    --scout-gold: #ff407d;
+    --scout-gold-soft: #ffe4ed;
+    --border-soft: #cfd6e4;
     --selection: #ff407d;
 
     --scout-red: #1446d2;
@@ -2582,15 +2585,16 @@ select:focus-visible {
     position: absolute;
     top: -6px;
     right: -6px;
-    min-width: 22px;
-    height: 22px;
-    padding: 0 5px;
+    min-width: 24px;
+    height: 24px;
+    padding: 0 6px;
     border-radius: 999px;
     border: 2px solid var(--border);
-    background: var(--scout-gold);
+    background: var(--danger);
     color: #ffffff;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 900;
+    font-variant-numeric: tabular-nums;
     line-height: 1;
     display: inline-flex;
     align-items: center;
