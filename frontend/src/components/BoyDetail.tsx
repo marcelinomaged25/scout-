@@ -80,20 +80,19 @@ export function BoyDetail({
     const yearLeft = months.length - paid.length;
     const amount = picked.length * fee;
 
-    const visibleMonthIndices =
-        admin || showFutureMonths
-            ? months.map((_, index) => index)
-            : months
-                  .map((_, index) => index)
-                  .filter(
-                      (index) =>
-                          index < openCount ||
-                          paid.includes(index) ||
-                          pending.includes(index) ||
-                          picked.includes(index),
-                  );
+    const visibleMonthIndices = showFutureMonths
+        ? months.map((_, index) => index)
+        : months
+              .map((_, index) => index)
+              .filter(
+                  (index) =>
+                      index < openCount ||
+                      paid.includes(index) ||
+                      pending.includes(index) ||
+                      picked.includes(index),
+              );
 
-    const hasHiddenFutureMonths = !admin && visibleMonthIndices.length < months.length;
+    const hasHiddenFutureMonths = visibleMonthIndices.length < months.length;
 
     const availableMonths =
         !admin && left > 0 && onPickMonths
@@ -328,7 +327,7 @@ export function BoyDetail({
                 })}
             </div>
 
-            {!admin && (hasHiddenFutureMonths || (showFutureMonths && openCount < months.length)) ? (
+            {hasHiddenFutureMonths || (showFutureMonths && openCount < months.length) ? (
                 <div>
                     <button
                         type="button"
