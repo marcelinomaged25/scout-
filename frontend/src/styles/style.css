@@ -2028,3 +2028,523 @@ select:focus-visible {
     color: var(--success);
     font-weight: 800;
 }
+
+
+/* ── Leader Header Chips, Summary Copy, Payment Method & Receipt Button ─── */
+.app-current-year-wrap {
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.app-leader-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: var(--scout-gold-soft);
+    color: var(--ink);
+    border: 2px solid var(--border);
+    font-size: 13px;
+    font-weight: 800;
+}
+
+.app-summary-btn {
+    min-height: 36px;
+    padding: 0 14px;
+    border-radius: 999px;
+    border: 2px solid var(--border);
+    background: var(--panel);
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 800;
+    box-shadow: var(--shadow-sm);
+    cursor: pointer;
+    transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.12s ease;
+}
+
+.app-summary-btn:hover {
+    background: var(--scout-gold-soft);
+    transform: translateY(-1px);
+}
+
+.app-kpi-sub {
+    display: block;
+    margin-top: 4px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+}
+
+.app-method-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+}
+
+.app-method-label {
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--muted);
+}
+
+.app-pill.is-sm {
+    min-height: 34px;
+    padding: 0 14px;
+    font-size: 12.5px;
+}
+
+.app-btn-receipt {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 38px;
+    padding: 0 14px;
+    border-radius: 999px;
+    border: 2px solid var(--border);
+    background: var(--scout-gold-soft);
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 800;
+    box-shadow: var(--shadow-sm);
+    cursor: pointer;
+    transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.app-btn-receipt:hover {
+    transform: translateY(-1px);
+    box-shadow: var(--shadow);
+}
+
+/* ── Receipt Modal ─────────────────────────────────────────────────────── */
+.app-receipt-modal {
+    max-width: 520px;
+    width: min(94vw, 520px);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.app-receipt-card {
+    border: 2px solid var(--border);
+    border-radius: 22px;
+    overflow: hidden;
+    background: var(--panel);
+    box-shadow: var(--shadow-sm);
+}
+
+.app-receipt-banner {
+    background: var(--scout-red);
+    color: #ffffff;
+    padding: 16px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    border-bottom: 2px solid var(--border);
+}
+
+.app-receipt-banner h3 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 900;
+}
+
+.app-receipt-pill {
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: var(--scout-gold);
+    color: #ffffff;
+    border: 2px solid var(--border);
+    font-size: 12px;
+    font-weight: 900;
+}
+
+.app-receipt-body {
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.app-receipt-member {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.app-receipt-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.app-receipt-chip {
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: var(--success-soft);
+    color: var(--success);
+    border: 1.5px solid var(--success);
+    font-size: 12px;
+    font-weight: 800;
+}
+
+.app-receipt-total-box {
+    padding: 12px 16px;
+    border-radius: 18px;
+    background: var(--surface-page);
+    border: 2px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.app-receipt-total-box strong {
+    font-size: 20px;
+    color: var(--success);
+}
+
+.app-receipt-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
+}
+
+.app-receipt-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: flex-start;
+}
+
+/* ── Treasury Panel ────────────────────────────────────────────────────── */
+.app-treasury {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.app-treasury-kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 12px;
+}
+
+.app-treasury-kpi.is-positive strong {
+    color: var(--success);
+}
+
+.app-treasury-kpi.is-negative strong,
+.app-treasury-expense-val {
+    color: var(--danger);
+}
+
+.app-treasury-kpi-sub {
+    display: block;
+    margin-top: 4px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
+}
+
+.app-treasury-form {
+    padding: 16px;
+    border-radius: 22px;
+    border: 2px solid var(--border);
+    background: var(--surface-page);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.app-treasury-section-title {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 900;
+}
+
+.app-treasury-inputs {
+    display: grid;
+    grid-template-columns: 1fr 160px auto;
+    gap: 10px;
+    align-items: center;
+}
+
+.app-treasury-cats {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.app-treasury-cats-label {
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--muted);
+}
+
+.app-treasury-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.app-treasury-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 12px 16px;
+    border-radius: 20px;
+    border: 2px solid var(--border);
+    background: var(--panel);
+    box-shadow: var(--shadow-sm);
+}
+
+.app-treasury-row-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.app-treasury-cat {
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: var(--scout-gold-soft);
+    border: 1.5px solid var(--border);
+    font-size: 11.5px;
+    font-weight: 800;
+}
+
+.app-treasury-row-meta {
+    margin-top: 4px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
+}
+
+.app-treasury-row-side,
+.app-treasury-confirm {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.app-treasury-amount {
+    font-size: 15px;
+    font-weight: 900;
+    color: var(--danger);
+}
+
+/* ── Settings Panel (Telegram, Leaders, Audit Log) ─────────────────────── */
+.app-settings {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+}
+
+.app-settings-section {
+    padding: 18px;
+    border-radius: 24px;
+    border: 2px solid var(--border);
+    background: var(--surface-page);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.app-tg-status {
+    padding: 5px 14px;
+    border-radius: 999px;
+    border: 2px solid var(--border);
+    font-size: 12.5px;
+    font-weight: 900;
+}
+
+.app-tg-status.is-on {
+    background: var(--success-soft);
+    color: var(--success);
+}
+
+.app-tg-status.is-off {
+    background: var(--panel);
+    color: var(--muted);
+}
+
+.app-tg-guide {
+    padding: 14px 16px;
+    border-radius: 20px;
+    border: 2px dashed var(--border);
+    background: var(--panel);
+}
+
+.app-tg-guide-title {
+    margin: 0 0 8px;
+    font-size: 13.5px;
+    font-weight: 900;
+    color: var(--scout-red);
+}
+
+.app-tg-steps {
+    margin: 0;
+    padding-inline-start: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink);
+}
+
+.app-tg-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.app-tg-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.app-tg-label {
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--ink);
+}
+
+.app-tg-chat-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.app-tg-chat-row .app-input {
+    flex: 1;
+    min-width: 180px;
+}
+
+.app-tg-checks {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.app-tg-check {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13.5px;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.app-tg-check input {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--scout-red);
+}
+
+.app-tg-actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.app-settings-leaders,
+.app-audit-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.app-settings-leader-row,
+.app-audit-row {
+    padding: 12px 16px;
+    border-radius: 18px;
+    border: 2px solid var(--border);
+    background: var(--panel);
+    box-shadow: var(--shadow-sm);
+}
+
+.app-settings-leader-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.app-settings-leader-info,
+.app-settings-confirm {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.app-settings-role-pill,
+.app-audit-action {
+    padding: 3px 10px;
+    border-radius: 999px;
+    border: 1.5px solid var(--border);
+    background: var(--scout-gold-soft);
+    font-size: 11.5px;
+    font-weight: 900;
+}
+
+.app-settings-add-leader {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding-top: 8px;
+    border-top: 2px dashed var(--border-soft);
+}
+
+.app-settings-sub-title {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 900;
+}
+
+.app-audit-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 4px;
+}
+
+.app-audit-leader {
+    font-size: 13.5px;
+    font-weight: 900;
+}
+
+.app-audit-time {
+    margin-inline-start: auto;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--muted);
+}
+
+.app-audit-details {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink);
+}
+
+@media (max-width: 720px) {
+    .app-treasury-inputs {
+        grid-template-columns: 1fr;
+    }
+}

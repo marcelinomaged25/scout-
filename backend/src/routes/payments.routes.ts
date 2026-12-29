@@ -1,7 +1,9 @@
 import { Router } from 'express';
 import { config, getActiveYear, MAX_YEAR, MIN_YEAR } from '../config.js';
 import { store } from '../db/store.js';
-import { requireAdmin } from '../middleware/auth.js';
+import { extractBearerToken, requireAdmin, verifyAdminToken } from '../middleware/auth.js';
+import { telegramService } from '../services/telegram.js';
+import type { PaymentMethod } from '../types/index.js';
 
 export const paymentsRouter = Router();
 
@@ -68,7 +70,11 @@ paymentsRouter.get('/', async (req, res, next) => {
                 res.status(400).json({ error: 'السنة غير صحيحة.' });
                 return;
             }
-            const { paid, pending } = await store.getYearPayments(year);
+            const { paid, pending, meta } = await store.getYearPayments(year);
+            if (verifyAdminToken(extractBearerToken(req))) {
+                res.json({ year: String(year), records: paid, pending, meta });
+                return;
+            }
             res.json({ year: String(year), records: paid, pending });
             return;
         }
@@ -133,6 +139,25 @@ paymentsRouter.post('/submit', async (req, res, next) => {
             note,
             receiptParsed.value,
         );
+
+        void (async () => {
+            try {
+                const boys = await store.listBoys(false);
+                const boyName = boys.find((b) => b.n === boyNumber)?.name ?? `شبل #${boyNumber}`;
+                await telegramService.notifyPendingTransfer({
+                    boyNumber,
+                    boyName,
+                    year: String(year),
+                    months,
+                    amount: months.length * config.fee,
+                    note,
+                    receiptUrl: receiptParsed.value,
+                });
+            } catch {
+                // ignore notification errors
+            }
+        })();
+
         res.status(201).json({ boyNumber, year: String(year), pendingMonths });
     } catch (err) {
         if (err instanceof Error && (err.message === 'BOY_NOT_FOUND' || err.message.includes('Boy not found'))) {
@@ -163,7 +188,12 @@ paymentsRouter.post('/pending/approve', requireAdmin, async (req, res, next) => 
             return;
         }
 
-        const paidMonths = await store.approvePending(boyNumber, year, months);
+        const leaderName = req.leaderName ?? 'القائد الرئيسي';
+        const paidMonths = await store.approvePending(boyNumber, year, months, leaderName);
+        const monthNames = months.map((m) => config.months[m] ?? String(m)).join('، ');
+        void store
+            .addAudit(leaderName, 'تأكيد تحويل', `شبل #${boyNumber} — ${monthNames} (${year})`)
+            .catch(() => {});
         res.json({ boyNumber, year: String(year), paidMonths });
     } catch (err) {
         next(err);
@@ -181,7 +211,12 @@ paymentsRouter.post('/pending/reject', requireAdmin, async (req, res, next) => {
             return;
         }
 
+        const leaderName = req.leaderName ?? 'القائد الرئيسي';
         await store.rejectPending(boyNumber, year, months);
+        const monthNames = months.map((m) => config.months[m] ?? String(m)).join('، ');
+        void store
+            .addAudit(leaderName, 'رفض تحويل', `شبل #${boyNumber} — ${monthNames} (${year})`)
+            .catch(() => {});
         res.json({ boyNumber, year: String(year), rejected: months });
     } catch (err) {
         next(err);
@@ -207,7 +242,15 @@ paymentsRouter.post('/toggle', requireAdmin, async (req, res, next) => {
             return;
         }
 
-        const result = await store.togglePayment(boyNumber, year, month);
+        const method: PaymentMethod = req.body?.method === 'instapay' ? 'instapay' : 'cash';
+        const leaderName = req.leaderName ?? 'القائد الرئيسي';
+        const result = await store.togglePayment(boyNumber, year, month, method, leaderName);
+        const monthName = config.months[month] ?? String(month);
+        const action = result.paid ? 'تسجيل دفع' : 'إلغاء دفع';
+        const details = result.paid
+            ? `شبل #${boyNumber} — ${monthName} ${year} (${method === 'instapay' ? 'إنستا باي' : 'كاش'})`
+            : `شبل #${boyNumber} — ${monthName} ${year}`;
+        void store.addAudit(leaderName, action, details).catch(() => {});
         res.json({
             boyNumber,
             year: String(year),

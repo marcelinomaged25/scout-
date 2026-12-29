@@ -8,10 +8,25 @@ import { LoginDialog } from './components/LoginDialog';
 import { PendingPanel } from './components/PendingPanel';
 import { RemindersPanel, type ReminderInterval } from './components/RemindersPanel';
 import { RosterManager, type BoyUpdateInput } from './components/RosterManager';
+import { SettingsPanel } from './components/SettingsPanel';
 import { Stars } from './components/Stars';
-import type { AppConfig, Boy, PendingRequest, YearRecords } from './types';
+import { TreasuryPanel } from './components/TreasuryPanel';
+import type {
+    AppConfig,
+    AuditEntry,
+    Boy,
+    Expense,
+    Leader,
+    LeaderRole,
+    PaymentMethod,
+    PendingRequest,
+    TelegramConfig,
+    YearPaymentMeta,
+    YearRecords,
+} from './types';
 import { exportYearToCsv } from './utils/export';
 import { DEFAULT_MONTHS, getDueScopeCount, getOpenMonthsCount, matchesBoy, normalize } from './utils/format';
+import { buildMonthlyLeaderSummary } from './utils/summary';
 import { buildWhatsAppReminderUrl } from './utils/whatsapp';
 
 type ParentStep = 'welcome' | 'search' | 'detail';
@@ -27,6 +42,8 @@ const FALLBACK_CONFIG: AppConfig = {
 export default function App() {
     const [config, setConfig] = useState<AppConfig>(FALLBACK_CONFIG);
     const [admin, setAdmin] = useState(false);
+    const [leaderName, setLeaderName] = useState('القائد الرئيسي');
+    const [leaderRole, setLeaderRole] = useState<LeaderRole>('owner');
     const [adminTab, setAdminTab] = useState<AdminTab>('payments');
     const [showLogin, setShowLogin] = useState(false);
 
@@ -37,7 +54,13 @@ export default function App() {
     const [year, setYear] = useState(() => String(Math.max(2027, new Date().getFullYear())));
     const [yearRecords, setYearRecords] = useState<YearRecords>({});
     const [yearPending, setYearPending] = useState<YearRecords>({});
+    const [yearMeta, setYearMeta] = useState<YearPaymentMeta>({});
+    const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cash');
     const [pendingRequests, setPendingRequests] = useState<PendingRequest[]>([]);
+    const [expenses, setExpenses] = useState<Expense[]>([]);
+    const [leaders, setLeaders] = useState<Leader[]>([]);
+    const [auditEntries, setAuditEntries] = useState<AuditEntry[]>([]);
+    const [telegramConfig, setTelegramConfig] = useState<TelegramConfig | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
 
@@ -54,6 +77,7 @@ export default function App() {
         const res = await api.getPaymentsByYear(targetYear);
         setYearRecords(res.records);
         setYearPending(res.pending ?? {});
+        if (res.meta) setYearMeta(res.meta);
     }, []);
 
     const loadPendingRequests = useCallback(async () => {
@@ -63,6 +87,21 @@ export default function App() {
         } catch {
             // ignore if not admin
         }
+    }, []);
+
+    const loadAdminExtras = useCallback(async (targetYear: string) => {
+        const [pendingRes, expRes, leadersRes, auditRes, tgRes] = await Promise.all([
+            api.getPendingRequests().catch(() => ({ requests: [] as PendingRequest[] })),
+            api.getExpenses(targetYear).catch(() => ({ year: Number(targetYear), expenses: [] as Expense[], totalExpenses: 0 })),
+            api.getLeaders().catch(() => ({ leaders: [] as Leader[] })),
+            api.getAuditLog().catch(() => ({ entries: [] as AuditEntry[] })),
+            api.getTelegramConfig().catch(() => ({ config: null as TelegramConfig | null })),
+        ]);
+        setPendingRequests(pendingRes.requests);
+        setExpenses(expRes.expenses);
+        setLeaders(leadersRes.leaders);
+        setAuditEntries(auditRes.entries);
+        setTelegramConfig(tgRes.config);
     }, []);
 
     useEffect(() => {
@@ -84,13 +123,15 @@ export default function App() {
                 if (cancelled) return;
                 setConfig(cfg);
                 setAdmin(authRes.admin);
+                if (authRes.leaderName) setLeaderName(authRes.leaderName);
+                if (authRes.role) setLeaderRole(authRes.role);
                 setBoys(boysRes.boys);
                 setYear(initialYear);
                 setYearRecords(paymentsRes.records);
                 setYearPending(paymentsRes.pending ?? {});
+                setYearMeta(paymentsRes.meta ?? {});
                 if (authRes.admin) {
-                    const pendingRes = await api.getPendingRequests();
-                    if (!cancelled) setPendingRequests(pendingRes.requests);
+                    await loadAdminExtras(initialYear);
                 }
                 if (boysRes.boys.length > 0) {
                     setSelectedBoy(boysRes.boys[0].n);
@@ -107,26 +148,35 @@ export default function App() {
         return () => {
             cancelled = true;
         };
-    }, []);
+    }, [loadAdminExtras]);
 
     const handleLogin = useCallback(
         async (code: string) => {
             const res = await api.login(code);
             setStoredToken(res.token);
             setAdmin(true);
+            setLeaderName(res.leaderName ?? 'القائد الرئيسي');
+            setLeaderRole(res.role ?? 'owner');
             setAdminTab('payments');
             setShowLogin(false);
-            const [boysRes] = await Promise.all([api.getBoys(), loadPendingRequests()]);
+            const [boysRes] = await Promise.all([api.getBoys(), loadPayments(year), loadAdminExtras(year)]);
             setBoys(boysRes.boys);
         },
-        [loadPendingRequests],
+        [year, loadPayments, loadAdminExtras],
     );
 
     const handleLogout = useCallback(() => {
         setStoredToken(null);
         setAdmin(false);
+        setLeaderName('القائد الرئيسي');
+        setLeaderRole('owner');
         setAdminTab('payments');
         setPendingRequests([]);
+        setYearMeta({});
+        setExpenses([]);
+        setLeaders([]);
+        setAuditEntries([]);
+        setTelegramConfig(null);
         setBoys((prev) => prev.map(({ n, name, avatarUrl }) => ({ n, name, avatarUrl })));
         setParentStep('welcome');
         setParentQuery('');
@@ -219,11 +269,26 @@ export default function App() {
         async (boyNumber: number, month: number) => {
             if (admin) {
                 try {
-                    const res = await api.togglePayment(boyNumber, year, month);
+                    const res = await api.togglePayment(boyNumber, year, month, paymentMethod);
                     setYearRecords((prev) => {
                         const next = { ...prev };
                         if (res.months.length) next[String(boyNumber)] = res.months;
                         else delete next[String(boyNumber)];
+                        return next;
+                    });
+                    setYearMeta((prev) => {
+                        const next = { ...prev };
+                        const boyMeta = { ...(next[String(boyNumber)] ?? {}) };
+                        if (res.paid) {
+                            boyMeta[month] = {
+                                method: paymentMethod,
+                                paidAt: new Date().toISOString(),
+                                recordedBy: leaderName,
+                            };
+                        } else {
+                            delete boyMeta[month];
+                        }
+                        next[String(boyNumber)] = boyMeta;
                         return next;
                     });
                     setYearPending((prev) => {
@@ -250,8 +315,64 @@ export default function App() {
                 return { ...previous, [String(boyNumber)]: [...set].sort((a, b) => a - b) };
             });
         },
-        [admin, year, yearRecords, yearPending, loadPendingRequests],
+        [admin, year, paymentMethod, leaderName, yearRecords, yearPending, loadPendingRequests],
     );
+
+    const handleAddExpense = useCallback(
+        async (input: { title: string; amount: number; category: string }) => {
+            const { expense } = await api.addExpense({
+                year: Number(year),
+                title: input.title,
+                amount: input.amount,
+                category: input.category,
+            });
+            setExpenses((prev) => [expense, ...prev]);
+        },
+        [year],
+    );
+
+    const handleDeleteExpense = useCallback(async (id: string) => {
+        await api.deleteExpense(id);
+        setExpenses((prev) => prev.filter((e) => e.id !== id));
+    }, []);
+
+    const handleAddLeader = useCallback(async (name: string, code: string) => {
+        const { leader } = await api.addLeader(name, code);
+        setLeaders((prev) => [...prev, leader]);
+    }, []);
+
+    const handleDeleteLeader = useCallback(async (id: string) => {
+        await api.deleteLeader(id);
+        setLeaders((prev) => prev.filter((l) => l.id !== id));
+    }, []);
+
+    const handleRefreshAudit = useCallback(async () => {
+        const res = await api.getAuditLog();
+        setAuditEntries(res.entries);
+    }, []);
+
+    const handleSaveTelegram = useCallback(
+        async (input: {
+            enabled: boolean;
+            botToken?: string;
+            chatId: string;
+            notifyOnPending: boolean;
+            notifyOnExpense: boolean;
+        }) => {
+            const res = await api.saveTelegramConfig(input);
+            setTelegramConfig(res.config);
+            return res.config;
+        },
+        [],
+    );
+
+    const handleDetectTelegramChat = useCallback(async (botToken?: string) => {
+        return api.detectTelegramChat(botToken);
+    }, []);
+
+    const handleTestTelegram = useCallback(async () => {
+        await api.testTelegram();
+    }, []);
 
     const openMonthsCount = useMemo(() => getOpenMonthsCount(year), [year]);
 
@@ -281,11 +402,41 @@ export default function App() {
         () => boys.reduce((sum, boy) => sum + (yearRecords[String(boy.n)] ?? []).length, 0),
         [yearRecords, boys],
     );
+    const { cashCollected, instapayCollected } = useMemo(() => {
+        let cash = 0;
+        let instapay = 0;
+        for (const boy of boys) {
+            const monthsPaid = yearRecords[String(boy.n)] ?? [];
+            const bMeta = yearMeta[String(boy.n)];
+            for (const m of monthsPaid) {
+                if (bMeta?.[m]?.method === 'instapay') instapay += config.fee;
+                else cash += config.fee;
+            }
+        }
+        return { cashCollected: cash, instapayCollected: instapay };
+    }, [boys, yearRecords, yearMeta, config.fee]);
+
+    const totalExpenses = useMemo(() => expenses.reduce((sum, e) => sum + e.amount, 0), [expenses]);
     const collected = paidMonths * config.fee;
     const outstanding = boys.length * config.yearFee - collected;
     const doneBoys = boys.filter(
         (boy) => (yearRecords[String(boy.n)] ?? []).length >= config.months.length,
     ).length;
+
+    const handleCopyMonthlySummary = useCallback(async () => {
+        const monthIndex = Math.max(0, Math.min(config.months.length - 1, openMonthsCount - 1));
+        const text = buildMonthlyLeaderSummary({
+            year,
+            monthIndex,
+            months: config.months,
+            boys,
+            yearRecords,
+            yearMeta,
+            fee: config.fee,
+            totalExpenses,
+        });
+        await navigator.clipboard.writeText(text);
+    }, [year, openMonthsCount, config.months, config.fee, boys, yearRecords, yearMeta, totalExpenses]);
 
     const remindersCount = useMemo(() => {
         const targetMonths =
@@ -355,7 +506,11 @@ export default function App() {
                     <>
                         <AdminDashboard
                             year={year}
+                            leaderName={leaderName}
                             collected={collected}
+                            cashCollected={cashCollected}
+                            instapayCollected={instapayCollected}
+                            totalExpenses={totalExpenses}
                             outstanding={outstanding}
                             paidMonths={paidMonths}
                             totalMonths={boys.length * config.months.length}
@@ -364,7 +519,13 @@ export default function App() {
                             pendingCount={pendingRequests.length}
                             remindersCount={remindersCount}
                             activeTab={adminTab}
-                            onTabChange={setAdminTab}
+                            onTabChange={(nextTab) => {
+                                setAdminTab(nextTab);
+                                if (nextTab === 'settings') {
+                                    void handleRefreshAudit();
+                                }
+                            }}
+                            onCopyMonthlySummary={handleCopyMonthlySummary}
                         />
 
                         {loading ? (
@@ -394,6 +555,18 @@ export default function App() {
                                     onReject={handleRejectPending}
                                 />
                             </div>
+                        ) : adminTab === 'treasury' ? (
+                            <div className="app-card-box">
+                                <TreasuryPanel
+                                    year={year}
+                                    collected={collected}
+                                    cashCollected={cashCollected}
+                                    instapayCollected={instapayCollected}
+                                    expenses={expenses}
+                                    onAddExpense={handleAddExpense}
+                                    onDeleteExpense={handleDeleteExpense}
+                                />
+                            </div>
                         ) : adminTab === 'roster' ? (
                             <div className="app-card-box">
                                 <RosterManager
@@ -401,6 +574,22 @@ export default function App() {
                                     onAdd={handleAddBoy}
                                     onUpdate={handleUpdateBoy}
                                     onDelete={handleDeleteBoy}
+                                />
+                            </div>
+                        ) : adminTab === 'settings' ? (
+                            <div className="app-card-box">
+                                <SettingsPanel
+                                    currentLeaderName={leaderName}
+                                    currentLeaderRole={leaderRole}
+                                    telegramConfig={telegramConfig}
+                                    leaders={leaders}
+                                    auditEntries={auditEntries}
+                                    onSaveTelegram={handleSaveTelegram}
+                                    onDetectTelegramChat={handleDetectTelegramChat}
+                                    onTestTelegram={handleTestTelegram}
+                                    onAddLeader={handleAddLeader}
+                                    onDeleteLeader={handleDeleteLeader}
+                                    onRefreshAudit={handleRefreshAudit}
                                 />
                             </div>
                         ) : adminTab === 'backup' ? (
@@ -445,7 +634,11 @@ export default function App() {
                                         paid={yearRecords[String(activeBoy.n)] ?? []}
                                         pending={yearPending[String(activeBoy.n)] ?? []}
                                         picked={picks[String(activeBoy.n)] ?? []}
+                                        meta={yearMeta[String(activeBoy.n)]}
                                         admin
+                                        leaderName={leaderName}
+                                        paymentMethod={paymentMethod}
+                                        onPaymentMethodChange={setPaymentMethod}
                                         year={year}
                                         fee={config.fee}
                                         months={config.months}

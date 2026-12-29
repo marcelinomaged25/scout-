@@ -1,7 +1,8 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { api } from '../api/client';
-import type { Boy, BoyYearHistory } from '../types';
+import type { Boy, BoyYearHistory, PaymentMeta, PaymentMethod } from '../types';
 import { getDueScopeCount, getOpenMonthsCount, money, monthsPhrase } from '../utils/format';
+import { ReceiptModal } from './ReceiptModal';
 
 const MAX_RECEIPT_BYTES = 2 * 1024 * 1024;
 
@@ -10,7 +11,11 @@ export function BoyDetail({
     paid,
     pending,
     picked,
+    meta,
     admin,
+    leaderName,
+    paymentMethod = 'cash',
+    onPaymentMethodChange,
     year,
     fee,
     months,
@@ -26,7 +31,11 @@ export function BoyDetail({
     paid: number[];
     pending: number[];
     picked: number[];
+    meta?: Record<number, PaymentMeta>;
     admin: boolean;
+    leaderName?: string;
+    paymentMethod?: PaymentMethod;
+    onPaymentMethodChange?: (method: PaymentMethod) => void;
     year: string;
     fee: number;
     months: string[];
@@ -44,6 +53,7 @@ export function BoyDetail({
     const [busy, setBusy] = useState(false);
     const [feedback, setFeedback] = useState('');
     const [showFutureMonths, setShowFutureMonths] = useState(false);
+    const [showReceiptModal, setShowReceiptModal] = useState(false);
     const [history, setHistory] = useState<BoyYearHistory[]>([]);
     const [expandedHistoryYear, setExpandedHistoryYear] = useState<string | null>(null);
 
@@ -157,6 +167,15 @@ export function BoyDetail({
                         <span>الباقي</span>
                         <strong>{left === 0 ? 'مكتمل' : money(left * fee)}</strong>
                     </div>
+                    {admin && paid.length > 0 ? (
+                        <button
+                            type="button"
+                            className="app-btn-receipt"
+                            onClick={() => setShowReceiptModal(true)}
+                        >
+                            إيصال دفع
+                        </button>
+                    ) : null}
                     {admin && boy.phone1 ? (
                         <a
                             className="app-btn-call"
@@ -243,12 +262,42 @@ export function BoyDetail({
                 </div>
             ) : null}
 
+            {admin && onPaymentMethodChange ? (
+                <div className="app-method-bar" role="group" aria-label="طريقة تسجيل الدفع">
+                    <span className="app-method-label">طريقة التسجيل:</span>
+                    <button
+                        type="button"
+                        className={`app-pill is-sm${paymentMethod === 'cash' ? ' is-active' : ''}`}
+                        aria-pressed={paymentMethod === 'cash'}
+                        onClick={() => onPaymentMethodChange('cash')}
+                    >
+                        كاش في الاجتماع
+                    </button>
+                    <button
+                        type="button"
+                        className={`app-pill is-sm${paymentMethod === 'instapay' ? ' is-active' : ''}`}
+                        aria-pressed={paymentMethod === 'instapay'}
+                        onClick={() => onPaymentMethodChange('instapay')}
+                    >
+                        إنستاباي
+                    </button>
+                </div>
+            ) : null}
+
             <div className="app-months" role="group" aria-label={`شهور ${boy.name}`}>
                 {visibleMonthIndices.map((index) => {
                     const month = months[index] ?? '';
                     const isPaid = paid.includes(index);
                     const isPending = !isPaid && pending.includes(index);
                     const isPicked = !isPaid && !isPending && picked.includes(index);
+                    const mMeta = isPaid ? meta?.[index] : undefined;
+                    const methodText = mMeta?.method === 'instapay' ? 'إنستاباي' : 'كاش';
+                    const metaTitle =
+                        admin && mMeta
+                            ? `${methodText}${mMeta.recordedBy ? ` • ${mMeta.recordedBy}` : ''}${
+                                  mMeta.paidAt ? ` • ${new Date(mMeta.paidAt).toLocaleDateString('ar-EG')}` : ''
+                              }`
+                            : undefined;
                     return (
                         <button
                             key={month}
@@ -258,6 +307,7 @@ export function BoyDetail({
                             }`}
                             aria-pressed={isPaid || isPicked}
                             disabled={(isPaid || isPending) && !admin}
+                            title={metaTitle}
                             onClick={() => {
                                 setFeedback('');
                                 onToggle(index);
@@ -265,7 +315,13 @@ export function BoyDetail({
                         >
                             <span className="app-month-name">{month}</span>
                             <span className="app-month-sub">
-                                {isPaid ? '✓ مدفوع' : isPending ? 'قيد المراجعة' : `${fee} ج`}
+                                {isPaid
+                                    ? admin && mMeta
+                                        ? `✓ ${methodText}`
+                                        : '✓ مدفوع'
+                                    : isPending
+                                      ? 'قيد المراجعة'
+                                      : `${fee} ج`}
                             </span>
                         </button>
                     );
@@ -417,6 +473,18 @@ export function BoyDetail({
                     </div>
                 )}
             </div>
+            {showReceiptModal ? (
+                <ReceiptModal
+                    boy={boy}
+                    year={year}
+                    paid={paid}
+                    months={months}
+                    fee={fee}
+                    meta={meta}
+                    leaderName={leaderName}
+                    onClose={() => setShowReceiptModal(false)}
+                />
+            ) : null}
         </section>
     );
 }

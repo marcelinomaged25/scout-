@@ -1,5 +1,17 @@
 import { config, MIN_YEAR } from '../config.js';
-import type { Boy, PendingRequest, Records, YearRecords } from '../types/index.js';
+import type {
+    AuditEntry,
+    Boy,
+    Expense,
+    Leader,
+    LeaderRole,
+    LeaderWithCode,
+    PaymentMethod,
+    PendingRequest,
+    Records,
+    YearPaymentMeta,
+    YearRecords,
+} from '../types/index.js';
 
 export const useSupabase = (): boolean => Boolean(config.supabaseUrl && config.supabaseKey);
 
@@ -269,21 +281,33 @@ export const store = {
         return this.listYears();
     },
 
-    async getYearPayments(yearNum: number): Promise<{ paid: YearRecords; pending: YearRecords }> {
+    async getYearPayments(
+        yearNum: number,
+    ): Promise<{ paid: YearRecords; pending: YearRecords; meta: YearPaymentMeta }> {
         const paid: YearRecords = {};
         const pending: YearRecords = {};
+        const meta: YearPaymentMeta = {};
 
         if (useSupabase()) {
             const years = await sbRest<Array<{ id: string }>>(
                 `years?select=id&label=eq.${encodeURIComponent(String(yearNum))}`,
             );
             const yearId = years[0]?.id;
-            if (!yearId) return { paid, pending };
+            if (!yearId) return { paid, pending, meta };
 
             const [boys, payments] = await Promise.all([
                 sbRest<Array<{ id: string; number: number }>>('boys?select=id,number'),
-                sbRest<Array<{ boy_id: string; month: number; status: string }>>(
-                    `payments?select=boy_id,month,status&year_id=eq.${encodeURIComponent(yearId)}&order=month.asc`,
+                sbRest<
+                    Array<{
+                        boy_id: string;
+                        month: number;
+                        status: string;
+                        payment_method?: string | null;
+                        paid_at?: string | null;
+                        recorded_by?: string | null;
+                    }>
+                >(
+                    `payments?select=boy_id,month,status,payment_method,paid_at,recorded_by&year_id=eq.${encodeURIComponent(yearId)}&order=month.asc`,
                 ),
             ]);
 
@@ -292,26 +316,54 @@ export const store = {
                 const num = boyNumById.get(p.boy_id);
                 if (num === undefined) continue;
                 const key = String(num);
-                const target = p.status === 'pending' ? pending : paid;
-                if (!target[key]) target[key] = [];
-                target[key].push(p.month - 1);
+                const mIdx = p.month - 1;
+                if (p.status === 'pending') {
+                    if (!pending[key]) pending[key] = [];
+                    pending[key].push(mIdx);
+                } else {
+                    if (!paid[key]) paid[key] = [];
+                    paid[key].push(mIdx);
+                    if (!meta[key]) meta[key] = {};
+                    meta[key][mIdx] = {
+                        method: p.payment_method === 'instapay' ? 'instapay' : 'cash',
+                        paidAt: p.paid_at ?? '',
+                        recordedBy: p.recorded_by ?? null,
+                    };
+                }
             }
-            return { paid, pending };
+            return { paid, pending, meta };
         }
 
         const db = await getLocalDb();
         const rows = db
             .prepare(
-                'SELECT boy_number, month, status FROM payments WHERE year = ? ORDER BY boy_number ASC, month ASC',
+                'SELECT boy_number, month, status, payment_method, paid_at, recorded_by FROM payments WHERE year = ? ORDER BY boy_number ASC, month ASC',
             )
-            .all(yearNum) as { boy_number: number; month: number; status: string }[];
+            .all(yearNum) as Array<{
+            boy_number: number;
+            month: number;
+            status: string;
+            payment_method: string | null;
+            paid_at: string | null;
+            recorded_by: string | null;
+        }>;
         for (const row of rows) {
             const key = String(row.boy_number);
-            const target = row.status === 'pending' ? pending : paid;
-            if (!target[key]) target[key] = [];
-            target[key].push(row.month);
+            if (row.status === 'pending') {
+                if (!pending[key]) pending[key] = [];
+                pending[key].push(row.month);
+            } else {
+                if (!paid[key]) paid[key] = [];
+                paid[key].push(row.month);
+                if (!meta[key]) meta[key] = {};
+                meta[key][row.month] = {
+                    method: row.payment_method === 'instapay' ? 'instapay' : 'cash',
+                    paidAt: row.paid_at ?? '',
+                    recordedBy: row.recorded_by ?? null,
+                };
+            }
         }
-        return { paid, pending };
+        return { paid, pending, meta };
     },
 
     async getAllRecords(): Promise<Records> {
@@ -378,7 +430,7 @@ export const store = {
         if (!boyExists) throw new Error('BOY_NOT_FOUND');
 
         const insertStmt = db.prepare(
-            "INSERT OR IGNORE INTO payments (boy_number, year, month, status, note, receipt_url) VALUES (?, ?, ?, 'pending', ?, ?)",
+            "INSERT OR IGNORE INTO payments (boy_number, year, month, status, payment_method, note, receipt_url) VALUES (?, ?, ?, 'pending', 'instapay', ?, ?)",
         );
         const updateNoteStmt = db.prepare(
             "UPDATE payments SET note = ? WHERE boy_number = ? AND year = ? AND month = ? AND status = 'pending'",
@@ -491,21 +543,27 @@ export const store = {
         return [...grouped.values()];
     },
 
-    async approvePending(boyNumber: number, yearNum: number, months: number[]): Promise<number[]> {
+    async approvePending(
+        boyNumber: number,
+        yearNum: number,
+        months: number[],
+        leaderName: string | null = null,
+    ): Promise<number[]> {
         if (useSupabase()) {
-            return sbRpc<number[]>('scout_approve_pending', {
+            return sbRpc<number[]>('scout_approve_pending_v2', {
                 p_boy_number: boyNumber,
                 p_year: String(yearNum),
                 p_months: months,
+                p_leader_name: leaderName,
             });
         }
 
         const db = await getLocalDb();
         const stmt = db.prepare(
-            "UPDATE payments SET status = 'paid', paid_at = datetime('now') WHERE boy_number = ? AND year = ? AND month = ? AND status = 'pending'",
+            "UPDATE payments SET status = 'paid', payment_method = 'instapay', recorded_by = ?, paid_at = datetime('now') WHERE boy_number = ? AND year = ? AND month = ? AND status = 'pending'",
         );
         for (const m of months) {
-            stmt.run(boyNumber, yearNum, m);
+            stmt.run(leaderName, boyNumber, yearNum, m);
         }
         return (
             db
@@ -539,12 +597,16 @@ export const store = {
         boyNumber: number,
         yearNum: number,
         month: number,
+        method: PaymentMethod = 'cash',
+        leaderName: string | null = null,
     ): Promise<{ paid: boolean; months: number[] }> {
         if (useSupabase()) {
-            return sbRpc<{ paid: boolean; months: number[] }>('scout_toggle_payment', {
+            return sbRpc<{ paid: boolean; months: number[] }>('scout_toggle_payment_v2', {
                 p_boy_number: boyNumber,
                 p_year: String(yearNum),
                 p_month: month,
+                p_method: method,
+                p_leader_name: leaderName,
             });
         }
 
@@ -562,14 +624,14 @@ export const store = {
             db.prepare('DELETE FROM payments WHERE id = ?').run(existing.id);
             paid = false;
         } else if (existing) {
-            db.prepare("UPDATE payments SET status = 'paid', paid_at = datetime('now') WHERE id = ?").run(
-                existing.id,
-            );
+            db.prepare(
+                "UPDATE payments SET status = 'paid', payment_method = ?, recorded_by = ?, paid_at = datetime('now') WHERE id = ?",
+            ).run(method, leaderName, existing.id);
             paid = true;
         } else {
             db.prepare(
-                "INSERT INTO payments (boy_number, year, month, status) VALUES (?, ?, ?, 'paid')",
-            ).run(boyNumber, yearNum, month);
+                "INSERT INTO payments (boy_number, year, month, status, payment_method, recorded_by, paid_at) VALUES (?, ?, ?, 'paid', ?, ?, datetime('now'))",
+            ).run(boyNumber, yearNum, month, method, leaderName);
             paid = true;
         }
 
@@ -618,5 +680,229 @@ export const store = {
         }
 
         return this.getAllRecords();
+    },
+
+    async listExpenses(yearNum: number): Promise<Expense[]> {
+        if (useSupabase()) {
+            return sbRpc<Expense[]>('scout_list_expenses', { p_year: yearNum });
+        }
+        const db = await getLocalDb();
+        const rows = db
+            .prepare(
+                'SELECT id, year, title, amount, category, spent_by, spent_at FROM expenses WHERE year = ? ORDER BY spent_at DESC, id DESC',
+            )
+            .all(yearNum) as Array<{
+            id: number;
+            year: number;
+            title: string;
+            amount: number;
+            category: string;
+            spent_by: string | null;
+            spent_at: string;
+        }>;
+        return rows.map((r) => ({
+            id: String(r.id),
+            year: r.year,
+            title: r.title,
+            amount: r.amount,
+            category: r.category,
+            spentBy: r.spent_by,
+            spentAt: r.spent_at,
+        }));
+    },
+
+    async addExpense(
+        yearNum: number,
+        title: string,
+        amount: number,
+        category: string,
+        spentBy: string | null,
+    ): Promise<Expense> {
+        const cleanCategory = category.trim() || 'عام';
+        if (useSupabase()) {
+            return sbRpc<Expense>('scout_add_expense', {
+                p_year: yearNum,
+                p_title: title,
+                p_amount: amount,
+                p_category: cleanCategory,
+                p_spent_by: spentBy,
+            });
+        }
+        const db = await getLocalDb();
+        const result = db
+            .prepare('INSERT INTO expenses (year, title, amount, category, spent_by) VALUES (?, ?, ?, ?, ?)')
+            .run(yearNum, title, amount, cleanCategory, spentBy);
+        const insertedId = Number(result.lastInsertRowid);
+        const row = db
+            .prepare('SELECT id, year, title, amount, category, spent_by, spent_at FROM expenses WHERE id = ?')
+            .get(insertedId) as {
+            id: number;
+            year: number;
+            title: string;
+            amount: number;
+            category: string;
+            spent_by: string | null;
+            spent_at: string;
+        };
+        return {
+            id: String(row.id),
+            year: row.year,
+            title: row.title,
+            amount: row.amount,
+            category: row.category,
+            spentBy: row.spent_by,
+            spentAt: row.spent_at,
+        };
+    },
+
+    async deleteExpense(id: string): Promise<boolean> {
+        if (useSupabase()) {
+            return sbRpc<boolean>('scout_delete_expense', { p_id: id });
+        }
+        if (!/^\d+$/.test(id)) return false;
+        const db = await getLocalDb();
+        const result = db.prepare('DELETE FROM expenses WHERE id = ?').run(Number(id));
+        return result.changes > 0;
+    },
+
+    async listLeadersWithCodes(): Promise<LeaderWithCode[]> {
+        if (useSupabase()) {
+            return sbRpc<LeaderWithCode[]>('scout_list_leaders', {});
+        }
+        const db = await getLocalDb();
+        const rows = db
+            .prepare('SELECT id, name, code, role, active, created_at FROM leaders ORDER BY created_at ASC, id ASC')
+            .all() as Array<{
+            id: number;
+            name: string;
+            code: string;
+            role: string;
+            active: number;
+            created_at: string;
+        }>;
+        return rows.map((r) => ({
+            id: String(r.id),
+            name: r.name,
+            code: r.code,
+            role: r.role === 'owner' ? 'owner' : 'leader',
+            active: Boolean(r.active),
+            createdAt: r.created_at,
+        }));
+    },
+
+    async listLeaders(): Promise<Leader[]> {
+        const leaders = await this.listLeadersWithCodes();
+        return leaders.map(({ code: _code, ...rest }) => rest);
+    },
+
+    async addLeader(name: string, code: string, role: LeaderRole = 'leader'): Promise<Leader> {
+        if (useSupabase()) {
+            return sbRpc<Leader>('scout_add_leader', {
+                p_name: name,
+                p_code: code,
+                p_role: role,
+            });
+        }
+        const db = await getLocalDb();
+        const existing = db.prepare('SELECT 1 FROM leaders WHERE code = ?').get(code);
+        if (existing) {
+            throw new Error('DUPLICATE_CODE');
+        }
+        const result = db
+            .prepare('INSERT INTO leaders (name, code, role, active) VALUES (?, ?, ?, 1)')
+            .run(name, code, role);
+        const insertedId = Number(result.lastInsertRowid);
+        const row = db
+            .prepare('SELECT id, name, role, active, created_at FROM leaders WHERE id = ?')
+            .get(insertedId) as {
+            id: number;
+            name: string;
+            role: string;
+            active: number;
+            created_at: string;
+        };
+        return {
+            id: String(row.id),
+            name: row.name,
+            role: row.role === 'owner' ? 'owner' : 'leader',
+            active: Boolean(row.active),
+            createdAt: row.created_at,
+        };
+    },
+
+    async deleteLeader(id: string): Promise<boolean> {
+        if (useSupabase()) {
+            return sbRpc<boolean>('scout_delete_leader', { p_id: id });
+        }
+        if (!/^\d+$/.test(id)) return false;
+        const db = await getLocalDb();
+        const result = db.prepare("DELETE FROM leaders WHERE id = ? AND role <> 'owner'").run(Number(id));
+        return result.changes > 0;
+    },
+
+    async addAudit(leaderName: string, action: string, details: string): Promise<void> {
+        if (useSupabase()) {
+            await sbRpc<null>('scout_add_audit', {
+                p_leader_name: leaderName,
+                p_action: action,
+                p_details: details,
+            });
+            return;
+        }
+        const db = await getLocalDb();
+        db.prepare('INSERT INTO audit_log (leader_name, action, details) VALUES (?, ?, ?)').run(
+            leaderName,
+            action,
+            details,
+        );
+    },
+
+    async listAudit(limit = 60): Promise<AuditEntry[]> {
+        const safeLimit = Math.max(1, Math.min(200, Math.floor(limit)));
+        if (useSupabase()) {
+            return sbRpc<AuditEntry[]>('scout_list_audit', { p_limit: safeLimit });
+        }
+        const db = await getLocalDb();
+        const rows = db
+            .prepare(
+                'SELECT id, leader_name, action, details, created_at FROM audit_log ORDER BY created_at DESC, id DESC LIMIT ?',
+            )
+            .all(safeLimit) as Array<{
+            id: number;
+            leader_name: string;
+            action: string;
+            details: string;
+            created_at: string;
+        }>;
+        return rows.map((r) => ({
+            id: String(r.id),
+            leaderName: r.leader_name,
+            action: r.action,
+            details: r.details,
+            createdAt: r.created_at,
+        }));
+    },
+
+    async getSetting(key: string): Promise<string | null> {
+        if (useSupabase()) {
+            const val = await sbRpc<string | null>('scout_get_setting', { p_key: key });
+            return val ?? null;
+        }
+        const db = await getLocalDb();
+        const row = db.prepare('SELECT value FROM app_settings WHERE key = ?').get(key) as
+            | { value: string }
+            | undefined;
+        return row ? row.value : null;
+    },
+
+    async setSetting(key: string, value: string): Promise<void> {
+        if (useSupabase()) {
+            await sbRpc<null>('scout_set_setting', { p_key: key, p_value: value });
+            return;
+        }
+        const db = await getLocalDb();
+        db.prepare(
+            "INSERT INTO app_settings (key, value, updated_at) VALUES (?, ?, datetime('now')) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')",
+        ).run(key, value);
     },
 };

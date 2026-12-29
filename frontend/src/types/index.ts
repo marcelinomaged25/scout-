@@ -6,7 +6,16 @@ export interface Boy {
     phone2?: string | null;
 }
 
+export type PaymentMethod = 'cash' | 'instapay';
+
+export interface PaymentMeta {
+    method: PaymentMethod;
+    paidAt: string;
+    recordedBy: string | null;
+}
+
 export type YearRecords = Record<string, number[]>;
+export type YearPaymentMeta = Record<string, Record<number, PaymentMeta>>;
 export type Records = Record<string, YearRecords>;
 
 export interface AppConfig {
@@ -32,4 +41,42 @@ export interface BoyYearHistory {
     months: number[];
     paidCount: number;
     totalPaid: number;
+}
+
+export interface Expense {
+    id: string;
+    year: number;
+    title: string;
+    amount: number;
+    category: string;
+    spentBy: string | null;
+    spentAt: string;
+}
+
+export type LeaderRole = 'owner' | 'leader';
+
+export interface Leader {
+    id: string;
+    name: string;
+    role: LeaderRole;
+    active: boolean;
+    createdAt: string;
+}
+
+export interface AuditEntry {
+    id: string;
+    leaderName: string;
+    action: string;
+    details: string;
+    createdAt: string;
+}
+
+export interface TelegramConfig {
+    enabled: boolean;
+    botTokenMasked: string;
+    hasToken: boolean;
+    chatId: string;
+    notifyOnPending: boolean;
+    notifyOnExpense: boolean;
+    source: 'database' | 'env' | 'none';
 }

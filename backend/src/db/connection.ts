@@ -44,6 +44,12 @@ export function getDb(): DatabaseSync {
     if (!colNames.has('receipt_url')) {
         db.exec('ALTER TABLE payments ADD COLUMN receipt_url TEXT');
     }
+    if (!colNames.has('payment_method')) {
+        db.exec("ALTER TABLE payments ADD COLUMN payment_method TEXT NOT NULL DEFAULT 'cash'");
+    }
+    if (!colNames.has('recorded_by')) {
+        db.exec('ALTER TABLE payments ADD COLUMN recorded_by TEXT');
+    }
 
     const row = db.prepare('SELECT COUNT(*) AS count FROM boys').get() as { count: number };
     if (row.count === 0 && fs.existsSync(config.seedPath)) {
@@ -54,6 +60,13 @@ export function getDb(): DatabaseSync {
     const yearsRow = db.prepare('SELECT COUNT(*) AS count FROM years').get() as { count: number };
     if (yearsRow.count === 0) {
         db.prepare('INSERT OR IGNORE INTO years (year) VALUES (2027)').run();
+    }
+
+    const leadersRow = db.prepare('SELECT COUNT(*) AS count FROM leaders').get() as { count: number };
+    if (leadersRow.count === 0) {
+        db.prepare("INSERT OR IGNORE INTO leaders (name, code, role, active) VALUES ('القائد الرئيسي', ?, 'owner', 1)").run(
+            config.adminCode,
+        );
     }
 
     dbInstance = db;

@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { config } from '../config.js';
+import { store } from '../db/store.js';
 import {
     checkLoginRateLimit,
     clearFailedLogins,
@@ -7,31 +8,64 @@ import {
     extractBearerToken,
     recordFailedLogin,
     safeCompareSecret,
-    verifyAdminToken,
+    verifyAdminSession,
 } from '../middleware/auth.js';
+import type { LeaderRole } from '../types/index.js';
 
 export const authRouter = Router();
 
-authRouter.post('/login', (req, res) => {
-    const ip = req.ip ?? 'unknown';
-    if (!checkLoginRateLimit(ip)) {
-        res.status(429).json({ error: 'محاولات كثيرة. استنى شوية وجرّب تاني.' });
-        return;
-    }
+authRouter.post('/login', async (req, res, next) => {
+    try {
+        const ip = req.ip ?? 'unknown';
+        if (!checkLoginRateLimit(ip)) {
+            res.status(429).json({ error: 'محاولات كثيرة. استنى شوية وجرّب تاني.' });
+            return;
+        }
 
-    const code = typeof req.body?.code === 'string' ? req.body.code.trim() : '';
-    if (!code || !safeCompareSecret(code, config.adminCode)) {
-        recordFailedLogin(ip);
-        res.status(401).json({ error: 'الكود مش صح.' });
-        return;
-    }
+        const code = typeof req.body?.code === 'string' ? req.body.code.trim() : '';
+        if (!code) {
+            recordFailedLogin(ip);
+            res.status(401).json({ error: 'الكود مش صح.' });
+            return;
+        }
 
-    clearFailedLogins(ip);
-    const token = createAdminToken();
-    res.json({ token, admin: true });
+        let matchedLeader: { name: string; role: LeaderRole } | null = null;
+        try {
+            const leaders = await store.listLeadersWithCodes();
+            for (const leader of leaders) {
+                if (leader.active && safeCompareSecret(code, leader.code)) {
+                    matchedLeader = { name: leader.name, role: leader.role };
+                    break;
+                }
+            }
+        } catch {
+            // Fallback to config.adminCode if leaders lookup fails
+        }
+
+        if (!matchedLeader && safeCompareSecret(code, config.adminCode)) {
+            matchedLeader = { name: 'القائد الرئيسي', role: 'owner' };
+        }
+
+        if (!matchedLeader) {
+            recordFailedLogin(ip);
+            res.status(401).json({ error: 'الكود مش صح.' });
+            return;
+        }
+
+        clearFailedLogins(ip);
+        const token = createAdminToken(matchedLeader.name, matchedLeader.role);
+        res.json({
+            token,
+            admin: true,
+            leaderName: matchedLeader.name,
+            role: matchedLeader.role,
+        });
+    } catch (err) {
+        next(err);
+    }
 });
 
 authRouter.get('/me', (req, res) => {
     const token = extractBearerToken(req);
-    res.json({ admin: verifyAdminToken(token) });
+    res.json(verifyAdminSession(token));
 });

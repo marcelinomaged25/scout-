@@ -1,10 +1,15 @@
+import { useState } from 'react';
 import { money } from '../utils/format';
 
-export type AdminTab = 'payments' | 'reminders' | 'pending' | 'roster' | 'backup';
+export type AdminTab = 'payments' | 'reminders' | 'pending' | 'treasury' | 'roster' | 'settings' | 'backup';
 
 export function AdminDashboard({
     year,
+    leaderName,
     collected,
+    cashCollected,
+    instapayCollected,
+    totalExpenses,
     outstanding,
     paidMonths,
     totalMonths,
@@ -14,9 +19,14 @@ export function AdminDashboard({
     remindersCount,
     activeTab,
     onTabChange,
+    onCopyMonthlySummary,
 }: {
     year: string;
+    leaderName: string;
     collected: number;
+    cashCollected: number;
+    instapayCollected: number;
+    totalExpenses: number;
     outstanding: number;
     paidMonths: number;
     totalMonths: number;
@@ -26,14 +36,31 @@ export function AdminDashboard({
     remindersCount: number;
     activeTab: AdminTab;
     onTabChange: (tab: AdminTab) => void;
+    onCopyMonthlySummary: () => Promise<void>;
 }) {
+    const [copied, setCopied] = useState(false);
     const pct = totalMonths > 0 ? Math.round((paidMonths / totalMonths) * 100) : 0;
+    const netBalance = collected - totalExpenses;
+
+    async function handleCopy() {
+        try {
+            await onCopyMonthlySummary();
+            setCopied(true);
+            window.setTimeout(() => setCopied(false), 2400);
+        } catch {
+            // ignore clipboard failure
+        }
+    }
 
     return (
         <section className="app-admin" aria-label="لوحة القائد">
             <div className="app-admin-top">
                 <div className="app-current-year-wrap">
                     <span className="app-current-year-badge">سنة {year}</span>
+                    <span className="app-leader-chip">مرحباً، {leaderName}</span>
+                    <button type="button" className="app-summary-btn" onClick={handleCopy}>
+                        {copied ? 'تم نسخ الملخص ✓' : 'نسخ ملخص الشهر'}
+                    </button>
                 </div>
 
                 <div className="app-admin-tabs" role="tablist">
@@ -47,7 +74,9 @@ export function AdminDashboard({
                             id: 'pending' as const,
                             label: pendingCount > 0 ? `طلبات التأكيد (${pendingCount})` : 'طلبات التأكيد',
                         },
+                        { id: 'treasury' as const, label: 'الخزنة' },
                         { id: 'roster' as const, label: `إدارة الأسماء (${boysCount})` },
+                        { id: 'settings' as const, label: 'تليجرام والقادة' },
                         { id: 'backup' as const, label: 'نسخة احتياطية' },
                     ].map((t) => (
                         <button
@@ -68,10 +97,16 @@ export function AdminDashboard({
                 <div className="app-kpi">
                     <span>المحصّل ({year})</span>
                     <strong>{money(collected)}</strong>
+                    <small className="app-kpi-sub">
+                        كاش: {money(cashCollected)} • إنستاباي: {money(instapayCollected)}
+                    </small>
                 </div>
                 <div className="app-kpi">
-                    <span>الباقي</span>
-                    <strong>{money(outstanding)}</strong>
+                    <span>{totalExpenses > 0 ? 'صافي الخزنة' : 'الباقي'}</span>
+                    <strong>{money(totalExpenses > 0 ? netBalance : outstanding)}</strong>
+                    {totalExpenses > 0 ? (
+                        <small className="app-kpi-sub">مصروفات: {money(totalExpenses)}</small>
+                    ) : null}
                 </div>
                 <div className="app-kpi">
                     <span>أكملوا السنة</span>

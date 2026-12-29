@@ -56,6 +56,9 @@ export const config = {
     supabaseUrl: (process.env.SUPABASE_URL ?? '').replace(/\/+$/, ''),
     supabaseKey: process.env.SUPABASE_ANON_KEY ?? '',
     supabaseApiSecret: process.env.SUPABASE_API_SECRET ?? '',
+    telegramBotToken: (process.env.TELEGRAM_BOT_TOKEN ?? '').trim(),
+    telegramChatId: (process.env.TELEGRAM_CHAT_ID ?? '').trim(),
+    appUrl: (process.env.APP_URL ?? '').replace(/\/+$/, ''),
     dbPath: process.env.DB_PATH
         ? path.resolve(rootDir, process.env.DB_PATH)
         : path.join(rootDir, 'database', 'shabbal.db'),

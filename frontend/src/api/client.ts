@@ -1,4 +1,18 @@
-import type { AppConfig, Boy, BoyYearHistory, PendingRequest, Records, YearRecords } from '../types';
+import type {
+    AppConfig,
+    AuditEntry,
+    Boy,
+    BoyYearHistory,
+    Expense,
+    Leader,
+    LeaderRole,
+    PaymentMethod,
+    PendingRequest,
+    Records,
+    TelegramConfig,
+    YearPaymentMeta,
+    YearRecords,
+} from '../types';
 
 const TOKEN_STORAGE_KEY = 'shb-admin-token.v1';
 const API_BASE = `${(import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '')}/api`;
@@ -41,10 +55,10 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
 export const api = {
     getConfig: () => request<AppConfig>('/config'),
 
-    checkAuth: () => request<{ admin: boolean }>('/auth/me'),
+    checkAuth: () => request<{ admin: boolean; leaderName?: string; role?: LeaderRole }>('/auth/me'),
 
     login: (code: string) =>
-        request<{ token: string; admin: boolean }>('/auth/login', {
+        request<{ token: string; admin: boolean; leaderName?: string; role?: LeaderRole }>('/auth/login', {
             method: 'POST',
             body: JSON.stringify({ code }),
         }),
@@ -79,7 +93,7 @@ export const api = {
         ),
 
     getPaymentsByYear: (year: string) =>
-        request<{ year: string; records: YearRecords; pending?: YearRecords }>(
+        request<{ year: string; records: YearRecords; pending?: YearRecords; meta?: YearPaymentMeta }>(
             `/payments?year=${encodeURIComponent(year)}`,
         ),
 
@@ -109,12 +123,12 @@ export const api = {
             body: JSON.stringify({ boyNumber, year: Number(year), months }),
         }),
 
-    togglePayment: (boyNumber: number, year: string, month: number) =>
+    togglePayment: (boyNumber: number, year: string, month: number, method: PaymentMethod = 'cash') =>
         request<{ boyNumber: number; year: string; month: number; paid: boolean; months: number[] }>(
             '/payments/toggle',
             {
                 method: 'POST',
-                body: JSON.stringify({ boyNumber, year: Number(year), month }),
+                body: JSON.stringify({ boyNumber, year: Number(year), month, method }),
             },
         ),
 
@@ -124,5 +138,64 @@ export const api = {
         request<{ restored: boolean; records: Records }>('/payments/restore', {
             method: 'POST',
             body: JSON.stringify({ records }),
+        }),
+
+    // Expenses (Team Treasury)
+    getExpenses: (year: string) =>
+        request<{ year: number; expenses: Expense[]; totalExpenses: number }>(
+            `/expenses?year=${encodeURIComponent(year)}`,
+        ),
+
+    addExpense: (payload: { year: number; title: string; amount: number; category: string }) =>
+        request<{ expense: Expense }>('/expenses', {
+            method: 'POST',
+            body: JSON.stringify(payload),
+        }),
+
+    deleteExpense: (id: string) =>
+        request<{ deleted: string }>(`/expenses/${encodeURIComponent(id)}`, {
+            method: 'DELETE',
+        }),
+
+    // Multi-Leader & Audit Log
+    getLeaders: () => request<{ leaders: Leader[] }>('/leaders'),
+
+    addLeader: (name: string, code: string) =>
+        request<{ leader: Leader }>('/leaders', {
+            method: 'POST',
+            body: JSON.stringify({ name, code }),
+        }),
+
+    deleteLeader: (id: string) =>
+        request<{ deleted: string }>(`/leaders/${encodeURIComponent(id)}`, {
+            method: 'DELETE',
+        }),
+
+    getAuditLog: () => request<{ entries: AuditEntry[] }>('/leaders/audit'),
+
+    // Telegram Notifications
+    getTelegramConfig: () => request<{ config: TelegramConfig }>('/telegram'),
+
+    saveTelegramConfig: (payload: {
+        enabled: boolean;
+        botToken?: string;
+        chatId: string;
+        notifyOnPending: boolean;
+        notifyOnExpense: boolean;
+    }) =>
+        request<{ config: TelegramConfig }>('/telegram/config', {
+            method: 'POST',
+            body: JSON.stringify(payload),
+        }),
+
+    detectTelegramChat: (botToken?: string) =>
+        request<{ chatId: string; chatTitle: string; username: string | null }>('/telegram/detect-chat', {
+            method: 'POST',
+            body: JSON.stringify({ botToken }),
+        }),
+
+    testTelegram: () =>
+        request<{ ok: boolean }>('/telegram/test', {
+            method: 'POST',
         }),
 };
