@@ -146,7 +146,7 @@ export function ReceiptModal({
                 onClick={(event) => event.stopPropagation()}
                 style={{
                     width: 'min(100%, 480px)',
-                    maxHeight: '92vh',
+                    maxHeight: '92dvh',
                     overflowY: 'auto',
                     borderRadius: '26px',
                     border: '2px solid #111111',
@@ -352,13 +352,7 @@ export function ReceiptModal({
                         </div>
 
                         {/* Meta footer: method, date, leader */}
-                        <div
-                            style={{
-                                display: 'grid',
-                                gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-                                gap: '8px',
-                            }}
-                        >
+                        <div className="app-receipt-meta-grid">
                             <div
                                 style={{
                                     background: '#ffe4ed',
@@ -413,7 +407,7 @@ export function ReceiptModal({
                 {/* Action buttons */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                     {phone1 && phone2 ? (
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                        <div className="app-receipt-wa-grid">
                             <button
                                 type="button"
                                 className="app-btn-whatsapp"
