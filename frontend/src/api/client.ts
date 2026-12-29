@@ -58,23 +58,41 @@ export const api = {
 
     checkAuth: () => request<{ admin: boolean; leaderName?: string; role?: LeaderRole }>('/auth/me'),
 
-    login: (code: string) =>
+    login: (name: string, password: string) =>
         request<{ token: string; admin: boolean; leaderName?: string; role?: LeaderRole }>('/auth/login', {
             method: 'POST',
-            body: JSON.stringify({ code }),
+            body: JSON.stringify({ name, password }),
         }),
 
     getBoys: () => request<{ boys: Boy[] }>('/boys'),
 
-    addBoy: (name: string) =>
+    addBoy: (payload: {
+        name: string;
+        phone1?: string | null;
+        phone2?: string | null;
+        avatarUrl?: string | null;
+        address?: string | null;
+        birthDate?: string | null;
+        confessionFather?: string | null;
+        notes?: string | null;
+    }) =>
         request<{ boy: Boy }>('/boys', {
             method: 'POST',
-            body: JSON.stringify({ name }),
+            body: JSON.stringify(payload),
         }),
 
     updateBoy: (
         boyNumber: number,
-        payload: { name: string; phone1?: string | null; phone2?: string | null; avatarUrl?: string | null },
+        payload: {
+            name: string;
+            phone1?: string | null;
+            phone2?: string | null;
+            avatarUrl?: string | null;
+            address?: string | null;
+            birthDate?: string | null;
+            confessionFather?: string | null;
+            notes?: string | null;
+        },
     ) =>
         request<{ boy: Boy }>(`/boys/${boyNumber}`, {
             method: 'PATCH',
@@ -161,10 +179,10 @@ export const api = {
     // Multi-Leader & Audit Log
     getLeaders: () => request<{ leaders: Leader[] }>('/leaders'),
 
-    addLeader: (name: string, code: string) =>
+    addLeader: (name: string, password: string) =>
         request<{ leader: Leader }>('/leaders', {
             method: 'POST',
-            body: JSON.stringify({ name, code }),
+            body: JSON.stringify({ name, password }),
         }),
 
     deleteLeader: (id: string) =>

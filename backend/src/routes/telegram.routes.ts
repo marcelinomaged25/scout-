@@ -1,10 +1,10 @@
 import { Router } from 'express';
-import { requireAdmin } from '../middleware/auth.js';
+import { requireOwner } from '../middleware/auth.js';
 import { TelegramError, telegramService } from '../services/telegram.js';
 
 export const telegramRouter = Router();
 
-telegramRouter.use(requireAdmin);
+telegramRouter.use(requireOwner);
 
 telegramRouter.get('/', async (_req, res, next) => {
     try {

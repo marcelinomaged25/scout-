@@ -75,14 +75,16 @@ video {
 
 button,
 input,
-select {
+select,
+textarea {
     font-family: inherit;
 }
 
 button:focus-visible,
 a:focus-visible,
 input:focus-visible,
-select:focus-visible {
+select:focus-visible,
+textarea:focus-visible {
     outline: 3px solid var(--scout-red);
     outline-offset: 2px;
 }
@@ -2952,4 +2954,427 @@ select:focus-visible {
         grid-template-columns: 1fr;
     }
 }
+
+/* ── Servant Hub (Post-Login Main Dashboard) ───────────────────────────── */
+.app-hub {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.app-hub-hero {
+    background: var(--card);
+    border: 3px solid var(--border);
+    border-radius: 26px;
+    box-shadow: var(--shadow);
+    padding: 24px 26px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    position: relative;
+    overflow: hidden;
+    background-image: linear-gradient(135deg, var(--card) 0%, var(--card) 72%, var(--scout-red-soft) 72%, var(--scout-red-soft) 100%);
+}
+
+.app-hub-hero-badges {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.app-hub-title {
+    margin: 4px 0 0;
+    font-size: clamp(24px, 5vw, 34px);
+    font-weight: 900;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+}
+
+.app-hub-sub {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--muted);
+}
+
+.app-hub-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr));
+    gap: 18px;
+    align-items: stretch;
+}
+
+.app-hub-card {
+    appearance: none;
+    width: 100%;
+    min-width: 0;
+    text-align: start;
+    background: var(--card);
+    border: 3px solid var(--border);
+    border-radius: 26px;
+    box-shadow: var(--shadow);
+    padding: 22px;
+    color: var(--ink);
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    transition: transform 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease;
+}
+
+.app-hub-card:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-lg);
+}
+
+.app-hub-card:active {
+    transform: translate(2px, 2px);
+    box-shadow: none;
+}
+
+.app-hub-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.app-hub-card-icon {
+    width: 52px;
+    height: 52px;
+    border-radius: 18px;
+    border: 2px solid var(--border);
+    box-shadow: var(--shadow-sm);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    background: var(--scout-red-soft);
+    color: var(--scout-red);
+}
+
+.app-hub-card.is-subscriptions .app-hub-card-icon {
+    background: var(--scout-red);
+    color: #ffffff;
+}
+
+.app-hub-card.is-team .app-hub-card-icon {
+    background: var(--yellow);
+    color: #ffffff;
+}
+
+.app-hub-card.is-settings .app-hub-card-icon {
+    background: var(--pink-soft);
+    color: var(--ink);
+}
+
+.app-hub-card-arrow {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    border: 2px solid var(--border);
+    background: var(--surface-page);
+    color: var(--ink);
+    font-size: 18px;
+    font-weight: 900;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    transition: transform 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+
+.app-hub-card:hover .app-hub-card-arrow {
+    background: var(--scout-red);
+    color: #ffffff;
+    transform: translateX(-3px);
+}
+
+.app-hub-card.is-team:hover .app-hub-card-arrow {
+    background: var(--yellow);
+    color: #ffffff;
+}
+
+.app-hub-card-title {
+    margin: 2px 0 0;
+    font-size: clamp(19px, 4.2vw, 22px);
+    font-weight: 900;
+    line-height: 1.25;
+    color: var(--ink);
+}
+
+.app-hub-card-desc {
+    margin: 0;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--muted);
+    line-height: 1.65;
+}
+
+.app-hub-card-pills {
+    margin-top: auto;
+    padding-top: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.app-hub-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 12px;
+    border-radius: 999px;
+    border: 2px solid var(--border);
+    background: var(--surface-page);
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    max-width: 100%;
+}
+
+.app-hub-pill.is-accent {
+    background: var(--scout-red-soft);
+    color: var(--scout-red);
+}
+
+.app-hub-pill.is-alert {
+    background: var(--pink-soft);
+    color: var(--yellow-hover);
+    border-color: var(--yellow);
+}
+
+.app-hub-pill.is-owner {
+    background: var(--yellow);
+    color: #ffffff;
+}
+
+/* ── Top-Level Section Bar (Team / Settings Back Navigation) ───────────── */
+.app-section-bar {
+    background: var(--card);
+    border: 2px solid var(--border);
+    border-radius: 22px;
+    box-shadow: var(--shadow);
+    padding: 14px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.app-section-bar-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    min-width: 0;
+}
+
+.app-section-bar-title h2 {
+    margin: 0;
+    font-size: clamp(18px, 4.5vw, 22px);
+    font-weight: 900;
+    line-height: 1.25;
+}
+
+.app-section-bar-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 12px;
+    border-radius: 999px;
+    border: 2px solid var(--border);
+    background: var(--pink-soft);
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 900;
+}
+
+/* ── Upgraded Team / Roster Manager ────────────────────────────────────── */
+.app-roster-mgr {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+}
+
+.app-roster-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.app-roster-toolbar .app-search {
+    flex: 1 1 240px;
+    min-width: 0;
+}
+
+.app-roster-add-card {
+    padding: 18px;
+    border-radius: 22px;
+    border: 2px solid var(--border);
+    background: var(--surface-page);
+    box-shadow: var(--shadow-sm);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.app-roster-grid-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+    gap: 10px;
+}
+
+.app-roster-grid-fields .app-field {
+    flex: none;
+    min-width: 0;
+}
+
+textarea.app-input,
+.app-roster-textarea {
+    width: 100%;
+    min-height: 76px;
+    padding: 10px 14px;
+    border-radius: 18px;
+    border: 2px solid var(--border);
+    background: var(--panel);
+    color: var(--ink);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.5;
+    box-shadow: var(--shadow-sm);
+    resize: vertical;
+}
+
+.app-roster-list {
+    margin-top: 4px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+    gap: 12px;
+    align-items: start;
+}
+
+.app-roster-item.app-roster-card {
+    align-items: flex-start;
+    padding: 14px;
+    border-radius: 22px;
+}
+
+.app-roster-name-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.app-roster-num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1px 8px;
+    border-radius: 999px;
+    border: 1.5px solid var(--border);
+    background: var(--surface-page);
+    color: var(--ink);
+    font-size: 11.5px;
+    font-weight: 900;
+    font-variant-numeric: tabular-nums;
+}
+
+.app-roster-details {
+    margin-top: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.app-roster-detail-line {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--muted);
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.app-roster-detail-line strong {
+    color: var(--ink);
+    font-weight: 800;
+}
+
+.app-roster-detail-line a {
+    color: var(--scout-red);
+    font-weight: 800;
+    text-decoration: none;
+}
+
+.app-roster-detail-line a:hover {
+    text-decoration: underline;
+}
+
+.app-roster-item.app-roster-card .app-roster-actions {
+    width: 100%;
+    padding-top: 8px;
+    margin-top: 4px;
+    border-top: 1.5px dashed var(--border-soft);
+    justify-content: flex-end;
+}
+
+@media (max-width: 599px) {
+    .app-hub {
+        gap: 14px;
+    }
+
+    .app-hub-hero {
+        padding: 18px 16px;
+        border-radius: 22px;
+        background-image: none;
+    }
+
+    .app-hub-grid {
+        grid-template-columns: 1fr;
+        gap: 14px;
+    }
+
+    .app-hub-card {
+        padding: 18px 16px;
+        border-radius: 22px;
+        gap: 10px;
+    }
+
+    .app-hub-card-icon {
+        width: 46px;
+        height: 46px;
+        border-radius: 14px;
+    }
+
+    .app-section-bar {
+        padding: 12px 14px;
+        border-radius: 20px;
+    }
+
+    .app-roster-add-card {
+        padding: 14px;
+        border-radius: 20px;
+    }
+
+    .app-roster-grid-fields {
+        grid-template-columns: 1fr;
+    }
+
+    .app-roster-list {
+        grid-template-columns: 1fr;
+        gap: 10px;
+    }
+
+    .app-roster-item.app-roster-card {
+        padding: 12px;
+        border-radius: 20px;
+    }
+}
+
 

@@ -4,10 +4,11 @@ export function LoginDialog({
     onLogin,
     onClose,
 }: {
-    onLogin: (code: string) => Promise<void>;
+    onLogin: (name: string, password: string) => Promise<void>;
     onClose: () => void;
 }) {
-    const [code, setCode] = useState('');
+    const [name, setName] = useState('');
+    const [password, setPassword] = useState('');
     const [note, setNote] = useState('');
     const [busy, setBusy] = useState(false);
 
@@ -21,16 +22,18 @@ export function LoginDialog({
 
     async function handleSubmit(event: FormEvent) {
         event.preventDefault();
-        if (!code.trim()) {
-            setNote('اكتب كود القائد الأول.');
+        const cleanName = name.trim();
+        const cleanPassword = password.trim();
+        if (!cleanName || !cleanPassword) {
+            setNote('اكتب الاسم وكلمة المرور الأول.');
             return;
         }
         setBusy(true);
         setNote('');
         try {
-            await onLogin(code);
+            await onLogin(cleanName, cleanPassword);
         } catch (err) {
-            setNote(err instanceof Error ? err.message : 'الكود مش صح.');
+            setNote(err instanceof Error ? err.message : 'الاسم أو كلمة المرور مش صحيحة.');
             setBusy(false);
         }
     }
@@ -46,19 +49,32 @@ export function LoginDialog({
                 onSubmit={handleSubmit}
             >
                 <div className="app-modal-head">
-                    <h3 id="login-title">دخول القائد</h3>
+                    <h3 id="login-title">دخول الخادم</h3>
                     <button type="button" className="app-modal-close" aria-label="إغلاق" onClick={onClose}>
                         ×
                     </button>
                 </div>
                 <label className="app-field">
-                    <span>كود القائد</span>
+                    <span>الاسم</span>
+                    <input
+                        className="app-input"
+                        type="text"
+                        autoComplete="username"
+                        placeholder="اكتب اسمك..."
+                        value={name}
+                        onChange={(event) => setName(event.target.value)}
+                        autoFocus
+                    />
+                </label>
+                <label className="app-field">
+                    <span>كلمة المرور</span>
                     <input
                         className="app-input"
                         type="password"
-                        value={code}
-                        onChange={(event) => setCode(event.target.value)}
-                        autoFocus
+                        autoComplete="current-password"
+                        placeholder="اكتب كلمة المرور..."
+                        value={password}
+                        onChange={(event) => setPassword(event.target.value)}
                     />
                 </label>
                 {note ? <p className="app-warn-note">{note}</p> : null}

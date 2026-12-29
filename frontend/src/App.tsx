@@ -7,7 +7,8 @@ import { BoyList } from './components/BoyList';
 import { LoginDialog } from './components/LoginDialog';
 import { PendingPanel } from './components/PendingPanel';
 import { RemindersPanel, type ReminderInterval } from './components/RemindersPanel';
-import { RosterManager, type BoyUpdateInput } from './components/RosterManager';
+import { RosterManager, type BoyFormInput } from './components/RosterManager';
+import { ServantHub, type ServantSection } from './components/ServantHub';
 import { SettingsPanel } from './components/SettingsPanel';
 import { Stars } from './components/Stars';
 import { TreasuryPanel } from './components/TreasuryPanel';
@@ -44,7 +45,8 @@ export default function App() {
     const [config, setConfig] = useState<AppConfig>(FALLBACK_CONFIG);
     const [admin, setAdmin] = useState(false);
     const [leaderName, setLeaderName] = useState('القائد الرئيسي');
-    const [leaderRole, setLeaderRole] = useState<LeaderRole>('owner');
+    const [leaderRole, setLeaderRole] = useState<LeaderRole>('leader');
+    const [activeSection, setActiveSection] = useState<ServantSection>('hub');
     const [adminTab, setAdminTab] = useState<AdminTab>('payments');
     const [showLogin, setShowLogin] = useState(false);
 
@@ -90,19 +92,28 @@ export default function App() {
         }
     }, []);
 
-    const loadAdminExtras = useCallback(async (targetYear: string) => {
-        const [pendingRes, expRes, leadersRes, auditRes, tgRes] = await Promise.all([
+    const loadAdminExtras = useCallback(async (targetYear: string, role: LeaderRole) => {
+        const [pendingRes, expRes] = await Promise.all([
             api.getPendingRequests().catch(() => ({ requests: [] as PendingRequest[] })),
             api.getExpenses(targetYear).catch(() => ({ year: Number(targetYear), expenses: [] as Expense[], totalExpenses: 0 })),
-            api.getLeaders().catch(() => ({ leaders: [] as Leader[] })),
-            api.getAuditLog().catch(() => ({ entries: [] as AuditEntry[] })),
-            api.getTelegramConfig().catch(() => ({ config: null as TelegramConfig | null })),
         ]);
         setPendingRequests(pendingRes.requests);
         setExpenses(expRes.expenses);
-        setLeaders(leadersRes.leaders);
-        setAuditEntries(auditRes.entries);
-        setTelegramConfig(tgRes.config);
+
+        if (role === 'owner') {
+            const [leadersRes, auditRes, tgRes] = await Promise.all([
+                api.getLeaders().catch(() => ({ leaders: [] as Leader[] })),
+                api.getAuditLog().catch(() => ({ entries: [] as AuditEntry[] })),
+                api.getTelegramConfig().catch(() => ({ config: null as TelegramConfig | null })),
+            ]);
+            setLeaders(leadersRes.leaders);
+            setAuditEntries(auditRes.entries);
+            setTelegramConfig(tgRes.config);
+        } else {
+            setLeaders([]);
+            setAuditEntries([]);
+            setTelegramConfig(null);
+        }
     }, []);
 
     useEffect(() => {
@@ -122,17 +133,18 @@ export default function App() {
                 const paymentsRes = await api.getPaymentsByYear(initialYear);
 
                 if (cancelled) return;
+                const resolvedRole: LeaderRole = authRes.role ?? 'leader';
                 setConfig(cfg);
                 setAdmin(authRes.admin);
                 if (authRes.leaderName) setLeaderName(authRes.leaderName);
-                if (authRes.role) setLeaderRole(authRes.role);
+                setLeaderRole(resolvedRole);
                 setBoys(boysRes.boys);
                 setYear(initialYear);
                 setYearRecords(paymentsRes.records);
                 setYearPending(paymentsRes.pending ?? {});
                 setYearMeta(paymentsRes.meta ?? {});
                 if (authRes.admin) {
-                    await loadAdminExtras(initialYear);
+                    await loadAdminExtras(initialYear, resolvedRole);
                 }
                 if (boysRes.boys.length > 0) {
                     setSelectedBoy(boysRes.boys[0].n);
@@ -152,15 +164,22 @@ export default function App() {
     }, [loadAdminExtras]);
 
     const handleLogin = useCallback(
-        async (code: string) => {
-            const res = await api.login(code);
+        async (name: string, password: string) => {
+            const res = await api.login(name, password);
+            const resolvedRole: LeaderRole = res.role ?? 'leader';
             setStoredToken(res.token);
             setAdmin(true);
-            setLeaderName(res.leaderName ?? 'القائد الرئيسي');
-            setLeaderRole(res.role ?? 'owner');
+            setLeaderName(res.leaderName ?? name.trim());
+            setLeaderRole(resolvedRole);
+            setActiveSection('hub');
             setAdminTab('payments');
+            setMobileDetailOpen(false);
             setShowLogin(false);
-            const [boysRes] = await Promise.all([api.getBoys(), loadPayments(year), loadAdminExtras(year)]);
+            const [boysRes] = await Promise.all([
+                api.getBoys(),
+                loadPayments(year),
+                loadAdminExtras(year, resolvedRole),
+            ]);
             setBoys(boysRes.boys);
         },
         [year, loadPayments, loadAdminExtras],
@@ -170,8 +189,10 @@ export default function App() {
         setStoredToken(null);
         setAdmin(false);
         setLeaderName('القائد الرئيسي');
-        setLeaderRole('owner');
+        setLeaderRole('leader');
+        setActiveSection('hub');
         setAdminTab('payments');
+        setMobileDetailOpen(false);
         setPendingRequests([]);
         setYearMeta({});
         setExpenses([]);
@@ -226,12 +247,26 @@ export default function App() {
         [year, loadPayments, loadPendingRequests],
     );
 
-    const handleAddBoy = useCallback(async (name: string) => {
-        const { boy } = await api.addBoy(name);
+    const handleAddBoy = useCallback(async (input: BoyFormInput) => {
+        let avatarUrl: string | undefined;
+        if (input.avatarDataUrl) {
+            const uploaded = await api.uploadReceipt(input.avatarDataUrl);
+            avatarUrl = uploaded.url;
+        }
+        const { boy } = await api.addBoy({
+            name: input.name,
+            phone1: input.phone1 || null,
+            phone2: input.phone2 || null,
+            address: input.address || null,
+            birthDate: input.birthDate || null,
+            confessionFather: input.confessionFather || null,
+            notes: input.notes || null,
+            avatarUrl,
+        });
         setBoys((prev) => [...prev, boy].sort((a, b) => a.n - b.n));
     }, []);
 
-    const handleUpdateBoy = useCallback(async (boyNumber: number, input: BoyUpdateInput) => {
+    const handleUpdateBoy = useCallback(async (boyNumber: number, input: BoyFormInput) => {
         let avatarUrl: string | undefined;
         if (input.avatarDataUrl) {
             const uploaded = await api.uploadReceipt(input.avatarDataUrl);
@@ -241,6 +276,10 @@ export default function App() {
             name: input.name,
             phone1: input.phone1 || null,
             phone2: input.phone2 || null,
+            address: input.address || null,
+            birthDate: input.birthDate || null,
+            confessionFather: input.confessionFather || null,
+            notes: input.notes || null,
             avatarUrl,
         });
         setBoys((prev) => prev.map((b) => (b.n === boyNumber ? boy : b)));
@@ -427,6 +466,7 @@ export default function App() {
         [expenses],
     );
     const collected = paidMonths * config.fee;
+    const netBalance = collected + totalSupport - totalExpenses;
     const outstanding = boys.length * config.yearFee - collected;
     const doneBoys = boys.filter(
         (boy) => (yearRecords[String(boy.n)] ?? []).length >= config.months.length,
@@ -459,6 +499,10 @@ export default function App() {
         }).length;
     }, [boys, yearRecords, reminderInterval, reminderPeriod, config.months.length]);
 
+    const isOwner = leaderRole === 'owner';
+    const effectiveSection: ServantSection =
+        activeSection === 'settings' && !isOwner ? 'hub' : activeSection;
+
     const activeBoy =
         (selectedBoy !== null ? boys.find((b) => b.n === selectedBoy) : null) ?? visibleBoys[0] ?? null;
 
@@ -470,7 +514,10 @@ export default function App() {
                         type="button"
                         className="app-brand-btn"
                         onClick={() => {
-                            if (!admin) {
+                            if (admin) {
+                                setActiveSection('hub');
+                                setMobileDetailOpen(false);
+                            } else {
                                 setParentStep('welcome');
                                 setParentQuery('');
                             }
@@ -492,7 +539,7 @@ export default function App() {
                             <>
                                 <button
                                     type="button"
-                                    className={`app-bell-btn${adminTab === 'reminders' ? ' is-active' : ''}`}
+                                    className={`app-bell-btn${effectiveSection === 'subscriptions' && adminTab === 'reminders' ? ' is-active' : ''}`}
                                     aria-label={
                                         remindersCount > 0
                                             ? `التنبيهات (${remindersCount})`
@@ -503,9 +550,14 @@ export default function App() {
                                             ? `التنبيهات (${remindersCount})`
                                             : 'التنبيهات'
                                     }
-                                    onClick={() =>
-                                        setAdminTab((prev) => (prev === 'reminders' ? 'payments' : 'reminders'))
-                                    }
+                                    onClick={() => {
+                                        if (effectiveSection === 'subscriptions' && adminTab === 'reminders') {
+                                            setAdminTab('payments');
+                                        } else {
+                                            setActiveSection('subscriptions');
+                                            setAdminTab('reminders');
+                                        }
+                                    }}
                                 >
                                     <svg
                                         width="20"
@@ -526,7 +578,7 @@ export default function App() {
                                     ) : null}
                                 </button>
                                 <button type="button" className="app-header-btn is-admin" onClick={handleLogout}>
-                                    خروج القائد
+                                    خروج الخادم
                                 </button>
                             </>
                         ) : (
@@ -535,7 +587,7 @@ export default function App() {
                                 className="app-header-btn"
                                 onClick={() => setShowLogin(true)}
                             >
-                                دخول القائد
+                                دخول الخادم
                             </button>
                         )}
                     </div>
@@ -550,80 +602,69 @@ export default function App() {
                 ) : null}
 
                 {admin ? (
-                    <>
-                        <AdminDashboard
+                    effectiveSection === 'hub' ? (
+                        <ServantHub
                             year={year}
                             leaderName={leaderName}
-                            collected={collected}
-                            cashCollected={cashCollected}
-                            instapayCollected={instapayCollected}
-                            totalSupport={totalSupport}
-                            totalExpenses={totalExpenses}
-                            outstanding={outstanding}
-                            paidMonths={paidMonths}
-                            totalMonths={boys.length * config.months.length}
-                            doneBoys={doneBoys}
+                            isOwner={isOwner}
                             boysCount={boys.length}
+                            collected={collected}
+                            netBalance={netBalance}
                             pendingCount={pendingRequests.length}
-                            activeTab={adminTab}
-                            onTabChange={(nextTab) => {
-                                setAdminTab(nextTab);
-                                if (nextTab === 'settings') {
+                            remindersCount={remindersCount}
+                            onSelectSection={(section) => {
+                                if (section === 'settings' && !isOwner) return;
+                                setActiveSection(section);
+                                if (section === 'subscriptions') {
+                                    setAdminTab('payments');
+                                } else if (section === 'settings') {
                                     void handleRefreshAudit();
                                 }
                             }}
-                            onCopyMonthlySummary={handleCopyMonthlySummary}
                         />
-
-                        {loading ? (
-                            <div className="app-card-box">
-                                <p className="app-empty">جاري تحميل بيانات الفريق...</p>
+                    ) : effectiveSection === 'team' ? (
+                        <>
+                            <div className="app-section-bar">
+                                <button
+                                    type="button"
+                                    className="app-back-btn is-always"
+                                    onClick={() => setActiveSection('hub')}
+                                >
+                                    → الأقسام الرئيسية
+                                </button>
+                                <div className="app-section-bar-title">
+                                    <h2>إدارة الفريق</h2>
+                                    <span className="app-section-bar-pill">{boys.length} شبل</span>
+                                </div>
                             </div>
-                        ) : adminTab === 'reminders' ? (
                             <div className="app-card-box">
-                                <RemindersPanel
-                                    boys={boys}
-                                    year={year}
-                                    yearRecords={yearRecords}
-                                    months={config.months}
-                                    fee={config.fee}
-                                    interval={reminderInterval}
-                                    onIntervalChange={setReminderInterval}
-                                    periodIndex={reminderPeriod}
-                                    onPeriodIndexChange={setReminderPeriod}
-                                />
+                                {loading ? (
+                                    <p className="app-empty">جاري تحميل بيانات الفريق...</p>
+                                ) : (
+                                    <RosterManager
+                                        boys={boys}
+                                        onAdd={handleAddBoy}
+                                        onUpdate={handleUpdateBoy}
+                                        onDelete={handleDeleteBoy}
+                                    />
+                                )}
                             </div>
-                        ) : adminTab === 'pending' ? (
-                            <div className="app-card-box">
-                                <PendingPanel
-                                    requests={pendingRequests}
-                                    months={config.months}
-                                    onApprove={handleApprovePending}
-                                    onReject={handleRejectPending}
-                                />
+                        </>
+                    ) : effectiveSection === 'settings' && isOwner ? (
+                        <>
+                            <div className="app-section-bar">
+                                <button
+                                    type="button"
+                                    className="app-back-btn is-always"
+                                    onClick={() => setActiveSection('hub')}
+                                >
+                                    → الأقسام الرئيسية
+                                </button>
+                                <div className="app-section-bar-title">
+                                    <h2>تليجرام والقادة</h2>
+                                    <span className="app-section-bar-pill">خاص بمارسيلينو فقط</span>
+                                </div>
                             </div>
-                        ) : adminTab === 'treasury' ? (
-                            <div className="app-card-box">
-                                <TreasuryPanel
-                                    year={year}
-                                    collected={collected}
-                                    cashCollected={cashCollected}
-                                    instapayCollected={instapayCollected}
-                                    expenses={expenses}
-                                    onAddExpense={handleAddExpense}
-                                    onDeleteExpense={handleDeleteExpense}
-                                />
-                            </div>
-                        ) : adminTab === 'roster' ? (
-                            <div className="app-card-box">
-                                <RosterManager
-                                    boys={boys}
-                                    onAdd={handleAddBoy}
-                                    onUpdate={handleUpdateBoy}
-                                    onDelete={handleDeleteBoy}
-                                />
-                            </div>
-                        ) : adminTab === 'settings' ? (
                             <div className="app-card-box">
                                 <SettingsPanel
                                     currentLeaderName={leaderName}
@@ -639,93 +680,159 @@ export default function App() {
                                     onRefreshAudit={handleRefreshAudit}
                                 />
                             </div>
-                        ) : adminTab === 'backup' ? (
-                            <div className="app-card-box">
-                                <BackupPanel onRestored={() => loadPayments(year)} />
-                            </div>
-                        ) : (
-                            <div className={`app-workspace${mobileDetailOpen ? ' is-detail-open' : ''}`}>
-                                <BoyList
-                                    boys={visibleBoys}
-                                    totalBoys={boys.length}
-                                    yearRecords={yearRecords}
-                                    query={query}
-                                    onQueryChange={setQuery}
-                                    filter={filter}
-                                    onFilterChange={setFilter}
-                                    selectedBoy={activeBoy?.n ?? null}
-                                    onSelect={(n) => {
-                                        setSelectedBoy(n);
-                                        setMobileDetailOpen(true);
-                                    }}
-                                    fee={config.fee}
-                                    monthsCount={config.months.length}
-                                    openMonthsCount={openMonthsCount}
-                                    months={config.months}
-                                    unpaidMonth={unpaidMonth}
-                                    onUnpaidMonthChange={setUnpaidMonth}
-                                    onExportCsv={() =>
-                                        exportYearToCsv({
-                                            year,
-                                            boys,
-                                            yearRecords,
-                                            months: config.months,
-                                            fee: config.fee,
-                                        })
-                                    }
-                                />
+                        </>
+                    ) : (
+                        <>
+                            <AdminDashboard
+                                year={year}
+                                leaderName={leaderName}
+                                collected={collected}
+                                cashCollected={cashCollected}
+                                instapayCollected={instapayCollected}
+                                totalSupport={totalSupport}
+                                totalExpenses={totalExpenses}
+                                outstanding={outstanding}
+                                paidMonths={paidMonths}
+                                totalMonths={boys.length * config.months.length}
+                                doneBoys={doneBoys}
+                                boysCount={boys.length}
+                                pendingCount={pendingRequests.length}
+                                activeTab={adminTab}
+                                onTabChange={setAdminTab}
+                                onCopyMonthlySummary={handleCopyMonthlySummary}
+                                onBackToHub={() => {
+                                    setActiveSection('hub');
+                                    setMobileDetailOpen(false);
+                                }}
+                            />
 
-                                {activeBoy ? (
-                                    <BoyDetail
-                                        boy={activeBoy}
-                                        paid={yearRecords[String(activeBoy.n)] ?? []}
-                                        pending={yearPending[String(activeBoy.n)] ?? []}
-                                        picked={picks[String(activeBoy.n)] ?? []}
-                                        meta={yearMeta[String(activeBoy.n)]}
-                                        admin
-                                        leaderName={leaderName}
-                                        paymentMethod={paymentMethod}
-                                        onPaymentMethodChange={setPaymentMethod}
+                            {loading ? (
+                                <div className="app-card-box">
+                                    <p className="app-empty">جاري تحميل بيانات الفريق...</p>
+                                </div>
+                            ) : adminTab === 'reminders' ? (
+                                <div className="app-card-box">
+                                    <RemindersPanel
+                                        boys={boys}
                                         year={year}
-                                        fee={config.fee}
+                                        yearRecords={yearRecords}
                                         months={config.months}
-                                        instapayUrl={config.instapayUrl}
-                                        whatsappUrl={buildWhatsAppReminderUrl({
-                                            boyName: activeBoy.name,
-                                            year,
-                                            paidMonths: yearRecords[String(activeBoy.n)] ?? [],
-                                            months: config.months,
-                                            fee: config.fee,
-                                            siteUrl: window.location.origin,
-                                            phone: activeBoy.phone1,
-                                        })}
-                                        whatsappUrl2={
-                                            activeBoy.phone2
-                                                ? buildWhatsAppReminderUrl({
-                                                      boyName: activeBoy.name,
-                                                      year,
-                                                      paidMonths: yearRecords[String(activeBoy.n)] ?? [],
-                                                      months: config.months,
-                                                      fee: config.fee,
-                                                      siteUrl: window.location.origin,
-                                                      phone: activeBoy.phone2,
-                                                  })
-                                                : undefined
-                                        }
-                                        onToggle={(month) => handleToggleMonth(activeBoy.n, month)}
-                                        onSubmitPending={(pickedMonths, note, receiptDataUrl) =>
-                                            handleSubmitPending(activeBoy.n, pickedMonths, note, receiptDataUrl)
-                                        }
-                                        onBack={() => setMobileDetailOpen(false)}
+                                        fee={config.fee}
+                                        interval={reminderInterval}
+                                        onIntervalChange={setReminderInterval}
+                                        periodIndex={reminderPeriod}
+                                        onPeriodIndexChange={setReminderPeriod}
                                     />
-                                ) : (
-                                    <section className="app-detail-panel">
-                                        <p className="app-empty">اختر اسم الفرد من القائمة.</p>
-                                    </section>
-                                )}
-                            </div>
-                        )}
-                    </>
+                                </div>
+                            ) : adminTab === 'pending' ? (
+                                <div className="app-card-box">
+                                    <PendingPanel
+                                        requests={pendingRequests}
+                                        months={config.months}
+                                        onApprove={handleApprovePending}
+                                        onReject={handleRejectPending}
+                                    />
+                                </div>
+                            ) : adminTab === 'treasury' ? (
+                                <div className="app-card-box">
+                                    <TreasuryPanel
+                                        year={year}
+                                        collected={collected}
+                                        cashCollected={cashCollected}
+                                        instapayCollected={instapayCollected}
+                                        expenses={expenses}
+                                        onAddExpense={handleAddExpense}
+                                        onDeleteExpense={handleDeleteExpense}
+                                    />
+                                </div>
+                            ) : adminTab === 'backup' ? (
+                                <div className="app-card-box">
+                                    <BackupPanel onRestored={() => loadPayments(year)} />
+                                </div>
+                            ) : (
+                                <div className={`app-workspace${mobileDetailOpen ? ' is-detail-open' : ''}`}>
+                                    <BoyList
+                                        boys={visibleBoys}
+                                        totalBoys={boys.length}
+                                        yearRecords={yearRecords}
+                                        query={query}
+                                        onQueryChange={setQuery}
+                                        filter={filter}
+                                        onFilterChange={setFilter}
+                                        selectedBoy={activeBoy?.n ?? null}
+                                        onSelect={(n) => {
+                                            setSelectedBoy(n);
+                                            setMobileDetailOpen(true);
+                                        }}
+                                        fee={config.fee}
+                                        monthsCount={config.months.length}
+                                        openMonthsCount={openMonthsCount}
+                                        months={config.months}
+                                        unpaidMonth={unpaidMonth}
+                                        onUnpaidMonthChange={setUnpaidMonth}
+                                        onExportCsv={() =>
+                                            exportYearToCsv({
+                                                year,
+                                                boys,
+                                                yearRecords,
+                                                months: config.months,
+                                                fee: config.fee,
+                                            })
+                                        }
+                                    />
+
+                                    {activeBoy ? (
+                                        <BoyDetail
+                                            boy={activeBoy}
+                                            paid={yearRecords[String(activeBoy.n)] ?? []}
+                                            pending={yearPending[String(activeBoy.n)] ?? []}
+                                            picked={picks[String(activeBoy.n)] ?? []}
+                                            meta={yearMeta[String(activeBoy.n)]}
+                                            admin
+                                            leaderName={leaderName}
+                                            paymentMethod={paymentMethod}
+                                            onPaymentMethodChange={setPaymentMethod}
+                                            year={year}
+                                            fee={config.fee}
+                                            months={config.months}
+                                            instapayUrl={config.instapayUrl}
+                                            whatsappUrl={buildWhatsAppReminderUrl({
+                                                boyName: activeBoy.name,
+                                                year,
+                                                paidMonths: yearRecords[String(activeBoy.n)] ?? [],
+                                                months: config.months,
+                                                fee: config.fee,
+                                                siteUrl: window.location.origin,
+                                                phone: activeBoy.phone1,
+                                            })}
+                                            whatsappUrl2={
+                                                activeBoy.phone2
+                                                    ? buildWhatsAppReminderUrl({
+                                                          boyName: activeBoy.name,
+                                                          year,
+                                                          paidMonths: yearRecords[String(activeBoy.n)] ?? [],
+                                                          months: config.months,
+                                                          fee: config.fee,
+                                                          siteUrl: window.location.origin,
+                                                          phone: activeBoy.phone2,
+                                                      })
+                                                    : undefined
+                                            }
+                                            onToggle={(month) => handleToggleMonth(activeBoy.n, month)}
+                                            onSubmitPending={(pickedMonths, note, receiptDataUrl) =>
+                                                handleSubmitPending(activeBoy.n, pickedMonths, note, receiptDataUrl)
+                                            }
+                                            onBack={() => setMobileDetailOpen(false)}
+                                        />
+                                    ) : (
+                                        <section className="app-detail-panel">
+                                            <p className="app-empty">اختر اسم الفرد من القائمة.</p>
+                                        </section>
+                                    )}
+                                </div>
+                            )}
+                        </>
+                    )
                 ) : parentStep === 'welcome' ? (
                     <section className="app-welcome">
                         <div className="app-welcome-card">

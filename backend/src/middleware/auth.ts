@@ -127,7 +127,7 @@ export function extractBearerToken(req: Request): string | undefined {
 export function requireAdmin(req: Request, res: Response, next: NextFunction): void {
     const session = verifyAdminSession(extractBearerToken(req));
     if (!session.admin) {
-        res.status(401).json({ error: 'مطلوب تسجيل دخول القائد.' });
+        res.status(401).json({ error: 'مطلوب تسجيل دخول الخادم.' });
         return;
     }
     req.leaderName = session.leaderName ?? 'ماريسيلينو ماجد';
@@ -138,7 +138,7 @@ export function requireAdmin(req: Request, res: Response, next: NextFunction): v
 export function requireOwner(req: Request, res: Response, next: NextFunction): void {
     requireAdmin(req, res, () => {
         if (req.leaderRole !== 'owner') {
-            res.status(403).json({ error: 'الصلاحية دي متاحة للقائد الرئيسي فقط.' });
+            res.status(403).json({ error: 'الصلاحية دي متاحة لمارسيلينو (القائد الرئيسي) فقط.' });
             return;
         }
         next();

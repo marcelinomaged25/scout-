@@ -9,6 +9,10 @@ CREATE TABLE IF NOT EXISTS boys (
     phone1 TEXT,
     phone2 TEXT,
     avatar_url TEXT,
+    address TEXT,
+    birth_date TEXT,
+    confession_father TEXT,
+    notes TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 

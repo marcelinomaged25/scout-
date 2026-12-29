@@ -14,6 +14,30 @@ import type { LeaderRole } from '../types/index.js';
 
 export const authRouter = Router();
 
+function normalizeName(raw: string): string {
+    return raw
+        .trim()
+        .replace(/[\u064B-\u065F\u0670]/g, '')
+        .replace(/[أإآ]/g, 'ا')
+        .replace(/ة/g, 'ه')
+        .replace(/ى/g, 'ي')
+        .replace(/\s+/g, ' ')
+        .toLowerCase();
+}
+
+const OWNER_ALIASES = new Set(
+    [
+        'مارسيلينو',
+        'ماريسيلينو',
+        'مارسيليانو',
+        'مارسيلينو ماجد',
+        'ماريسيلينو ماجد',
+        'مارسيليانو ماجد',
+        'marcelino',
+        'marcelino maged',
+    ].map(normalizeName),
+);
+
 authRouter.post('/login', async (req, res, next) => {
     try {
         const ip = req.ip ?? 'unknown';
@@ -22,10 +46,18 @@ authRouter.post('/login', async (req, res, next) => {
             return;
         }
 
-        const code = typeof req.body?.code === 'string' ? req.body.code.trim() : '';
-        if (!code) {
+        const inputName = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+        const password = typeof req.body?.password === 'string' ? req.body.password.trim() : '';
+        if (!inputName || !password) {
             recordFailedLogin(ip);
-            res.status(401).json({ error: 'الكود مش صح.' });
+            res.status(400).json({ error: 'اكتب الاسم وكلمة المرور.' });
+            return;
+        }
+
+        const normalizedInputName = normalizeName(inputName);
+        if (!normalizedInputName) {
+            recordFailedLogin(ip);
+            res.status(400).json({ error: 'اكتب الاسم وكلمة المرور.' });
             return;
         }
 
@@ -35,7 +67,12 @@ authRouter.post('/login', async (req, res, next) => {
             const leaders = await store.listLeadersWithCodes();
             hasDbLeaders = leaders.some((l) => l.active);
             for (const leader of leaders) {
-                if (leader.active && safeCompareSecret(code, leader.code)) {
+                if (!leader.active) continue;
+                if (!safeCompareSecret(password, leader.code)) continue;
+                const nameMatches =
+                    normalizeName(leader.name) === normalizedInputName ||
+                    (leader.role === 'owner' && OWNER_ALIASES.has(normalizedInputName));
+                if (nameMatches) {
                     matchedLeader = { name: leader.name, role: leader.role };
                     break;
                 }
@@ -44,13 +81,18 @@ authRouter.post('/login', async (req, res, next) => {
             // Fallback to config.adminCode if leaders lookup fails
         }
 
-        if (!matchedLeader && !hasDbLeaders && safeCompareSecret(code, config.adminCode)) {
+        if (
+            !matchedLeader &&
+            !hasDbLeaders &&
+            OWNER_ALIASES.has(normalizedInputName) &&
+            safeCompareSecret(password, config.adminCode)
+        ) {
             matchedLeader = { name: 'ماريسيلينو ماجد', role: 'owner' };
         }
 
         if (!matchedLeader) {
             recordFailedLogin(ip);
-            res.status(401).json({ error: 'الكود مش صح.' });
+            res.status(401).json({ error: 'الاسم أو كلمة المرور مش صحيحة.' });
             return;
         }
 

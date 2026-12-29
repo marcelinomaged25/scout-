@@ -1,0 +1,267 @@
+export interface BoyProfileExtra {
+    address: string | null;
+    birthDate: string | null;
+    confessionFather: string | null;
+    notes: string | null;
+}
+
+export const BOY_PROFILES_SEED: Record<number, BoyProfileExtra> = {
+    1: {
+        address: '2 ش محمد عبد الغفار',
+        birthDate: '01/09/2014',
+        confessionFather: null,
+        notes: null,
+    },
+    2: {
+        address: '17ش طه ابراهيم محمد',
+        birthDate: '09/09/2015',
+        confessionFather: null,
+        notes: null,
+    },
+    3: {
+        address: 'هاجر امريكا',
+        birthDate: '06/12/2014',
+        confessionFather: null,
+        notes: null,
+    },
+    4: {
+        address: '17ش طه ابراهيم محمد',
+        birthDate: null,
+        confessionFather: null,
+        notes: null,
+    },
+    5: {
+        address: '21 ش كنيسة السيدة العذراء مريم بأرض الشركة',
+        birthDate: '20/05/2014',
+        confessionFather: null,
+        notes: null,
+    },
+    6: {
+        address: '17 ش طه ابراهيم',
+        birthDate: '19/02/2015',
+        confessionFather: null,
+        notes: null,
+    },
+    7: {
+        address: '٢١ ش التحرير ارض الشركه',
+        birthDate: '26/07/2014',
+        confessionFather: null,
+        notes: null,
+    },
+    8: {
+        address: null,
+        birthDate: null,
+        confessionFather: null,
+        notes: null,
+    },
+    9: {
+        address: '19 ش عبد المنعم السعدني',
+        birthDate: '05/12/2015',
+        confessionFather: null,
+        notes: null,
+    },
+    10: {
+        address: '36 ش عبد العظيم شحاته',
+        birthDate: '05/10/2015',
+        confessionFather: null,
+        notes: null,
+    },
+    11: {
+        address: '53 ش جمال عبد الناصر',
+        birthDate: '25/01/2015',
+        confessionFather: null,
+        notes: null,
+    },
+    12: {
+        address: '9 ش راشد الهلاوي',
+        birthDate: '06/09/2014',
+        confessionFather: null,
+        notes: null,
+    },
+    13: {
+        address: 'ش المدينة المنورة',
+        birthDate: null,
+        confessionFather: null,
+        notes: null,
+    },
+    14: {
+        address: 'ش حامد يوسف ابوافية',
+        birthDate: null,
+        confessionFather: null,
+        notes: null,
+    },
+    15: {
+        address: '6ش محمد الصعيدي',
+        birthDate: '15/06/2015',
+        confessionFather: null,
+        notes: null,
+    },
+    16: {
+        address: '28ش عبد المنعم السعدني قديم',
+        birthDate: '27/03/2014',
+        confessionFather: null,
+        notes: null,
+    },
+    17: {
+        address: '35 ش الاتحاد',
+        birthDate: '16/08/2015',
+        confessionFather: null,
+        notes: null,
+    },
+    18: {
+        address: 'ش الكنيسة +1 محمد الصعيدي',
+        birthDate: '21/06/2014',
+        confessionFather: null,
+        notes: null,
+    },
+    19: {
+        address: '4عبد المنعم السعدنى',
+        birthDate: '10/08/2014',
+        confessionFather: null,
+        notes: null,
+    },
+    20: {
+        address: '90شارع مدرسة طارق ارض الشركة',
+        birthDate: '25/05/2014',
+        confessionFather: null,
+        notes: null,
+    },
+    21: {
+        address: 'ابووافيه – مدرسة طارق',
+        birthDate: '07/05/2015',
+        confessionFather: null,
+        notes: null,
+    },
+    22: {
+        address: '٢٦شارع الثورة -ارض الشركه',
+        birthDate: '01/05/2015',
+        confessionFather: null,
+        notes: null,
+    },
+    23: {
+        address: 'مساكن ابوافيه',
+        birthDate: '15/12/2013',
+        confessionFather: null,
+        notes: null,
+    },
+    24: {
+        address: '19 ش المسجد الحرام',
+        birthDate: '14/08/2014',
+        confessionFather: null,
+        notes: null,
+    },
+    25: {
+        address: 'ش المدينةالمنورة',
+        birthDate: null,
+        confessionFather: null,
+        notes: null,
+    },
+    26: {
+        address: 'ش الكنيسة',
+        birthDate: null,
+        confessionFather: null,
+        notes: null,
+    },
+    27: {
+        address: '٤٠ش جمال عبد الناصر د٤',
+        birthDate: '15/04/2015',
+        confessionFather: null,
+        notes: null,
+    },
+    28: {
+        address: '١٨ حارة الفرن متفرع من عباس صالح',
+        birthDate: '06/04/2014',
+        confessionFather: null,
+        notes: null,
+    },
+    29: {
+        address: '33ش محمد الصعيدي',
+        birthDate: '11/10/2014',
+        confessionFather: null,
+        notes: null,
+    },
+    30: {
+        address: '٢٠ ش طه ابراهيم',
+        birthDate: '10/01/2013',
+        confessionFather: null,
+        notes: null,
+    },
+    31: {
+        address: '12 ش الكنيسة',
+        birthDate: '29/08/2014',
+        confessionFather: null,
+        notes: null,
+    },
+    32: {
+        address: '18 شارع فرج علي سلامة',
+        birthDate: '19/10/2014',
+        confessionFather: null,
+        notes: null,
+    },
+    33: {
+        address: '288 شارع شبرا برج مريم 3',
+        birthDate: '30/08/2014',
+        confessionFather: null,
+        notes: null,
+    },
+    34: {
+        address: '7شارع حامد يوسف ابوافية',
+        birthDate: '29/10/2014',
+        confessionFather: null,
+        notes: null,
+    },
+    35: {
+        address: '٢٥ شارع محمد عبد ربه متفرع من شارع الاتحاد',
+        birthDate: '25/05/2014',
+        confessionFather: null,
+        notes: null,
+    },
+    36: {
+        address: '2شارع بشرى اسحاق ابووافيه الشرابيه',
+        birthDate: '22/04/2014',
+        confessionFather: null,
+        notes: null,
+    },
+    37: {
+        address: 'طاهر غنيم',
+        birthDate: null,
+        confessionFather: null,
+        notes: null,
+    },
+    38: {
+        address: 'طاهر غنيم',
+        birthDate: null,
+        confessionFather: null,
+        notes: null,
+    },
+    39: {
+        address: '7حامد يوسف متفرع من شارع الفرز الدور الخامس',
+        birthDate: '30/10/2013',
+        confessionFather: null,
+        notes: null,
+    },
+    40: {
+        address: '12 ش فتحي السيد',
+        birthDate: '02/09/2015',
+        confessionFather: null,
+        notes: null,
+    },
+    41: {
+        address: '2 عمارات التعاونيات',
+        birthDate: '05/07/2014',
+        confessionFather: null,
+        notes: null,
+    },
+    42: {
+        address: '24 ش عبد المنعم السعدني',
+        birthDate: null,
+        confessionFather: null,
+        notes: null,
+    },
+    43: {
+        address: '20شارع رشدى',
+        birthDate: '08/06/2014',
+        confessionFather: null,
+        notes: null,
+    },
+};

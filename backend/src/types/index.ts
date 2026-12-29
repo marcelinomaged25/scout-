@@ -4,6 +4,10 @@ export interface Boy {
     avatarUrl?: string | null;
     phone1?: string | null;
     phone2?: string | null;
+    address?: string | null;
+    birthDate?: string | null;
+    confessionFather?: string | null;
+    notes?: string | null;
 }
 
 export type PaymentMethod = 'cash' | 'instapay';

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { money } from '../utils/format';
 
-export type AdminTab = 'payments' | 'reminders' | 'pending' | 'treasury' | 'roster' | 'settings' | 'backup';
+export type AdminTab = 'payments' | 'reminders' | 'pending' | 'treasury' | 'backup';
 
 export function AdminDashboard({
     year,
@@ -20,6 +20,7 @@ export function AdminDashboard({
     activeTab,
     onTabChange,
     onCopyMonthlySummary,
+    onBackToHub,
 }: {
     year: string;
     leaderName: string;
@@ -37,6 +38,7 @@ export function AdminDashboard({
     activeTab: AdminTab;
     onTabChange: (tab: AdminTab) => void;
     onCopyMonthlySummary: () => Promise<void>;
+    onBackToHub: () => void;
 }) {
     const [copied, setCopied] = useState(false);
     const pct = totalMonths > 0 ? Math.round((paidMonths / totalMonths) * 100) : 0;
@@ -54,9 +56,16 @@ export function AdminDashboard({
     }
 
     return (
-        <section className="app-admin" aria-label="لوحة القائد">
+        <section className="app-admin" aria-label="الاشتراكات والخزنة">
             <div className="app-admin-top">
                 <div className="app-current-year-wrap">
+                    <button
+                        type="button"
+                        className="app-back-btn is-always"
+                        onClick={onBackToHub}
+                    >
+                        → الأقسام الرئيسية
+                    </button>
                     <span className="app-current-year-badge">سنة {year}</span>
                     <span className="app-leader-chip">مرحباً، {leaderName}</span>
                     <button type="button" className="app-summary-btn" onClick={handleCopy}>
@@ -72,8 +81,6 @@ export function AdminDashboard({
                             label: pendingCount > 0 ? `طلبات التأكيد (${pendingCount})` : 'طلبات التأكيد',
                         },
                         { id: 'treasury' as const, label: 'الخزنة' },
-                        { id: 'roster' as const, label: `إدارة الأسماء (${boysCount})` },
-                        { id: 'settings' as const, label: 'تليجرام والقادة' },
                         { id: 'backup' as const, label: 'نسخة احتياطية' },
                     ].map((t) => (
                         <button

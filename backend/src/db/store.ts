@@ -13,6 +13,21 @@ import type {
     YearPaymentMeta,
     YearRecords,
 } from '../types/index.js';
+import { BOY_PROFILES_SEED, type BoyProfileExtra } from './boyProfilesSeed.js';
+
+export interface BoyInput {
+    name: string;
+    phone1?: string | null;
+    phone2?: string | null;
+    avatarUrl?: string | null;
+    address?: string | null;
+    birthDate?: string | null;
+    confessionFather?: string | null;
+    notes?: string | null;
+}
+
+const BOY_PROFILES_SETTING_KEY = 'boy_profiles_v1';
+type StoredProfilesMap = Record<string, Partial<BoyProfileExtra>>;
 
 export const useSupabase = (): boolean => Boolean(config.supabaseUrl && config.supabaseKey);
 
@@ -62,42 +77,97 @@ async function getLocalDb() {
     return mod.getDb();
 }
 
+async function loadSupabaseBoyProfilesOverrides(): Promise<StoredProfilesMap> {
+    try {
+        const raw = await store.getSetting(BOY_PROFILES_SETTING_KEY);
+        if (!raw) return {};
+        const parsed = JSON.parse(raw) as unknown;
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+        return parsed as StoredProfilesMap;
+    } catch {
+        return {};
+    }
+}
+
+function mergeBoyProfileExtra(boyNumber: number, overrides: StoredProfilesMap): BoyProfileExtra {
+    const seed = BOY_PROFILES_SEED[boyNumber];
+    const custom = overrides[String(boyNumber)];
+    return {
+        address: custom && 'address' in custom ? (custom.address ?? null) : (seed?.address ?? null),
+        birthDate: custom && 'birthDate' in custom ? (custom.birthDate ?? null) : (seed?.birthDate ?? null),
+        confessionFather:
+            custom && 'confessionFather' in custom
+                ? (custom.confessionFather ?? null)
+                : (seed?.confessionFather ?? null),
+        notes: custom && 'notes' in custom ? (custom.notes ?? null) : (seed?.notes ?? null),
+    };
+}
+
+async function saveSupabaseBoyProfileExtra(
+    boyNumber: number,
+    extra: Partial<BoyProfileExtra>,
+): Promise<BoyProfileExtra> {
+    const overrides = await loadSupabaseBoyProfilesOverrides();
+    const current = mergeBoyProfileExtra(boyNumber, overrides);
+    const next: BoyProfileExtra = {
+        address: extra.address !== undefined ? extra.address : current.address,
+        birthDate: extra.birthDate !== undefined ? extra.birthDate : current.birthDate,
+        confessionFather:
+            extra.confessionFather !== undefined ? extra.confessionFather : current.confessionFather,
+        notes: extra.notes !== undefined ? extra.notes : current.notes,
+    };
+    overrides[String(boyNumber)] = next;
+    await store.setSetting(BOY_PROFILES_SETTING_KEY, JSON.stringify(overrides));
+    return next;
+}
+
 export const store = {
-    async listBoys(includePhones = false): Promise<Boy[]> {
+    async listBoys(includePrivate = false): Promise<Boy[]> {
         if (useSupabase()) {
-            const cols = includePhones
+            const cols = includePrivate
                 ? 'number,full_name,avatar_url,phone1,phone2'
                 : 'number,full_name,avatar_url';
-            const rows = await sbRest<
-                Array<{
-                    number: number;
-                    full_name: string;
-                    avatar_url?: string | null;
-                    phone1?: string | null;
-                    phone2?: string | null;
-                }>
-            >(`boys?select=${cols}&active=eq.true&order=number.asc`);
-            return rows.map((r) =>
-                includePhones
-                    ? {
-                          n: r.number,
-                          name: r.full_name,
-                          avatarUrl: r.avatar_url ?? null,
-                          phone1: r.phone1 ?? null,
-                          phone2: r.phone2 ?? null,
-                      }
-                    : {
-                          n: r.number,
-                          name: r.full_name,
-                          avatarUrl: r.avatar_url ?? null,
-                      },
-            );
+            const [rows, overrides] = await Promise.all([
+                sbRest<
+                    Array<{
+                        number: number;
+                        full_name: string;
+                        avatar_url?: string | null;
+                        phone1?: string | null;
+                        phone2?: string | null;
+                    }>
+                >(`boys?select=${cols}&active=eq.true&order=number.asc`),
+                includePrivate ? loadSupabaseBoyProfilesOverrides() : Promise.resolve<StoredProfilesMap>({}),
+            ]);
+            return rows.map((r) => {
+                if (!includePrivate) {
+                    return {
+                        n: r.number,
+                        name: r.full_name,
+                        avatarUrl: r.avatar_url ?? null,
+                    };
+                }
+                const extra = mergeBoyProfileExtra(r.number, overrides);
+                return {
+                    n: r.number,
+                    name: r.full_name,
+                    avatarUrl: r.avatar_url ?? null,
+                    phone1: r.phone1 ?? null,
+                    phone2: r.phone2 ?? null,
+                    address: extra.address,
+                    birthDate: extra.birthDate,
+                    confessionFather: extra.confessionFather,
+                    notes: extra.notes,
+                };
+            });
         }
         const db = await getLocalDb();
-        if (includePhones) {
+        if (includePrivate) {
             return db
                 .prepare(
-                    'SELECT number AS n, name, avatar_url AS avatarUrl, phone1, phone2 FROM boys ORDER BY number ASC',
+                    `SELECT number AS n, name, avatar_url AS avatarUrl, phone1, phone2,
+                            address, birth_date AS birthDate, confession_father AS confessionFather, notes
+                     FROM boys ORDER BY number ASC`,
                 )
                 .all() as unknown as Boy[];
         }
@@ -106,54 +176,168 @@ export const store = {
             .all() as unknown as Boy[];
     },
 
-    async addBoy(name: string): Promise<Boy> {
+    async addBoy(input: string | BoyInput): Promise<Boy> {
+        const fields: BoyInput = typeof input === 'string' ? { name: input } : input;
+        const phone1 = fields.phone1 ?? null;
+        const phone2 = fields.phone2 ?? null;
+        const avatarUrl = fields.avatarUrl ?? null;
+        const address = fields.address ?? null;
+        const birthDate = fields.birthDate ?? null;
+        const confessionFather = fields.confessionFather ?? null;
+        const notes = fields.notes ?? null;
+
         if (useSupabase()) {
-            return sbRpc<Boy>('scout_add_boy', { p_name: name });
+            let created = await sbRpc<Boy>('scout_add_boy', { p_name: fields.name });
+            if (phone1 !== null || phone2 !== null || avatarUrl !== null) {
+                const updated = await sbRpc<Boy | null>('scout_update_boy', {
+                    p_number: created.n,
+                    p_name: fields.name,
+                    p_phone1: phone1,
+                    p_phone2: phone2,
+                    p_avatar_url: avatarUrl,
+                });
+                if (updated) {
+                    created = updated;
+                }
+            }
+            let extra: BoyProfileExtra = { address, birthDate, confessionFather, notes };
+            if (address !== null || birthDate !== null || confessionFather !== null || notes !== null) {
+                extra = await saveSupabaseBoyProfileExtra(created.n, extra);
+            }
+            return {
+                n: created.n,
+                name: created.name,
+                avatarUrl: created.avatarUrl ?? avatarUrl,
+                phone1: created.phone1 ?? phone1,
+                phone2: created.phone2 ?? phone2,
+                address: extra.address,
+                birthDate: extra.birthDate,
+                confessionFather: extra.confessionFather,
+                notes: extra.notes,
+            };
         }
         const db = await getLocalDb();
         const maxRow = db.prepare('SELECT COALESCE(MAX(number), 0) AS maxNum FROM boys').get() as {
             maxNum: number;
         };
         const nextNumber = maxRow.maxNum + 1;
-        db.prepare('INSERT INTO boys (number, name) VALUES (?, ?)').run(nextNumber, name);
-        return { n: nextNumber, name };
+        db.prepare(
+            `INSERT INTO boys (number, name, phone1, phone2, avatar_url, address, birth_date, confession_father, notes)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        ).run(nextNumber, fields.name, phone1, phone2, avatarUrl, address, birthDate, confessionFather, notes);
+        return {
+            n: nextNumber,
+            name: fields.name,
+            avatarUrl,
+            phone1,
+            phone2,
+            address,
+            birthDate,
+            confessionFather,
+            notes,
+        };
     },
 
-    async updateBoy(
-        boyNumber: number,
-        fields: { name: string; phone1?: string | null; phone2?: string | null; avatarUrl?: string | null },
-    ): Promise<Boy | null> {
+    async updateBoy(boyNumber: number, fields: BoyInput): Promise<Boy | null> {
         if (useSupabase()) {
-            return sbRpc<Boy | null>('scout_update_boy', {
+            let nextAvatar = fields.avatarUrl;
+            if (nextAvatar === undefined) {
+                const rows = await sbRest<Array<{ avatar_url?: string | null }>>(
+                    `boys?select=avatar_url&number=eq.${encodeURIComponent(String(boyNumber))}`,
+                ).catch(() => []);
+                nextAvatar = rows[0]?.avatar_url ?? null;
+            }
+            const updated = await sbRpc<Boy | null>('scout_update_boy', {
                 p_number: boyNumber,
                 p_name: fields.name,
                 p_phone1: fields.phone1 ?? null,
                 p_phone2: fields.phone2 ?? null,
-                p_avatar_url: fields.avatarUrl ?? null,
+                p_avatar_url: nextAvatar ?? null,
             });
+            if (!updated) return null;
+            const extra = await saveSupabaseBoyProfileExtra(boyNumber, {
+                address: fields.address,
+                birthDate: fields.birthDate,
+                confessionFather: fields.confessionFather,
+                notes: fields.notes,
+            });
+            return {
+                ...updated,
+                avatarUrl: updated.avatarUrl ?? nextAvatar ?? null,
+                phone1: updated.phone1 ?? fields.phone1 ?? null,
+                phone2: updated.phone2 ?? fields.phone2 ?? null,
+                address: extra.address,
+                birthDate: extra.birthDate,
+                confessionFather: extra.confessionFather,
+                notes: extra.notes,
+            };
         }
         const db = await getLocalDb();
         const existing = db
-            .prepare('SELECT avatar_url FROM boys WHERE number = ?')
-            .get(boyNumber) as { avatar_url: string | null } | undefined;
+            .prepare('SELECT avatar_url, address, birth_date, confession_father, notes FROM boys WHERE number = ?')
+            .get(boyNumber) as
+            | {
+                  avatar_url: string | null;
+                  address: string | null;
+                  birth_date: string | null;
+                  confession_father: string | null;
+                  notes: string | null;
+              }
+            | undefined;
         if (!existing) return null;
 
         const nextAvatar = fields.avatarUrl !== undefined ? fields.avatarUrl : existing.avatar_url;
         const nextP1 = fields.phone1 ?? null;
         const nextP2 = fields.phone2 ?? null;
-        db.prepare('UPDATE boys SET name = ?, phone1 = ?, phone2 = ?, avatar_url = ? WHERE number = ?').run(
+        const nextAddress = fields.address !== undefined ? fields.address : existing.address;
+        const nextBirthDate = fields.birthDate !== undefined ? fields.birthDate : existing.birth_date;
+        const nextConfessionFather =
+            fields.confessionFather !== undefined ? fields.confessionFather : existing.confession_father;
+        const nextNotes = fields.notes !== undefined ? fields.notes : existing.notes;
+
+        db.prepare(
+            `UPDATE boys
+             SET name = ?, phone1 = ?, phone2 = ?, avatar_url = ?,
+                 address = ?, birth_date = ?, confession_father = ?, notes = ?
+             WHERE number = ?`,
+        ).run(
             fields.name,
             nextP1,
             nextP2,
             nextAvatar,
+            nextAddress,
+            nextBirthDate,
+            nextConfessionFather,
+            nextNotes,
             boyNumber,
         );
-        return { n: boyNumber, name: fields.name, phone1: nextP1, phone2: nextP2, avatarUrl: nextAvatar };
+        return {
+            n: boyNumber,
+            name: fields.name,
+            phone1: nextP1,
+            phone2: nextP2,
+            avatarUrl: nextAvatar,
+            address: nextAddress,
+            birthDate: nextBirthDate,
+            confessionFather: nextConfessionFather,
+            notes: nextNotes,
+        };
     },
 
     async deleteBoy(boyNumber: number): Promise<boolean> {
         if (useSupabase()) {
-            return sbRpc<boolean>('scout_delete_boy', { p_number: boyNumber });
+            const deleted = await sbRpc<boolean>('scout_delete_boy', { p_number: boyNumber });
+            if (deleted) {
+                loadSupabaseBoyProfilesOverrides()
+                    .then(async (overrides) => {
+                        if (String(boyNumber) in overrides) {
+                            delete overrides[String(boyNumber)];
+                            await store.setSetting(BOY_PROFILES_SETTING_KEY, JSON.stringify(overrides));
+                        }
+                    })
+                    .catch(() => {});
+            }
+            return deleted;
         }
         const db = await getLocalDb();
         const result = db.prepare('DELETE FROM boys WHERE number = ?').run(boyNumber);

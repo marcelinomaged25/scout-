@@ -18,7 +18,7 @@ export interface SettingsPanelProps {
         botToken?: string,
     ) => Promise<{ chatId: string; chatTitle: string; username: string | null }>;
     onTestTelegram: () => Promise<void>;
-    onAddLeader: (name: string, code: string) => Promise<void>;
+    onAddLeader: (name: string, password: string) => Promise<void>;
     onDeleteLeader: (id: string) => Promise<void>;
     onRefreshAudit: () => Promise<void>;
 }
@@ -66,7 +66,8 @@ export function SettingsPanel({
 
     // --- Leaders state ---
     const [leaderName, setLeaderName] = useState('');
-    const [leaderCode, setLeaderCode] = useState('');
+    const [leaderPassword, setLeaderPassword] = useState('');
+    const [showLeaderPassword, setShowLeaderPassword] = useState(false);
     const [leaderBusy, setLeaderBusy] = useState(false);
     const [deletingLeaderId, setDeletingLeaderId] = useState<string | null>(null);
     const [confirmDeleteLeaderId, setConfirmDeleteLeaderId] = useState<string | null>(null);
@@ -169,25 +170,26 @@ export function SettingsPanel({
         setLeaderError('');
 
         const cleanName = leaderName.trim();
-        const cleanCode = leaderCode.trim();
+        const cleanPassword = leaderPassword.trim();
 
         if (!cleanName) {
-            setLeaderError('اكتب اسم القائد.');
+            setLeaderError('اكتب اسم الخادم.');
             return;
         }
-        if (cleanCode.length < 4 || cleanCode.length > 20) {
-            setLeaderError('الكود السري لازم يكون بين 4 و 20 حرف أو رقم.');
+        if (cleanPassword.length < 4 || cleanPassword.length > 20) {
+            setLeaderError('كلمة المرور لازم تكون بين 4 و 20 حرف أو رقم.');
             return;
         }
 
         setLeaderBusy(true);
         try {
-            await onAddLeader(cleanName, cleanCode);
+            await onAddLeader(cleanName, cleanPassword);
             setLeaderName('');
-            setLeaderCode('');
-            setLeaderOk(`تم إضافة القائد "${cleanName}" بنجاح.`);
+            setLeaderPassword('');
+            setShowLeaderPassword(false);
+            setLeaderOk(`تم إضافة الخادم "${cleanName}" بنجاح.`);
         } catch (err) {
-            setLeaderError(err instanceof Error ? err.message : 'تعذر إضافة القائد.');
+            setLeaderError(err instanceof Error ? err.message : 'تعذر إضافة الخادم.');
         } finally {
             setLeaderBusy(false);
         }
@@ -200,9 +202,9 @@ export function SettingsPanel({
         try {
             await onDeleteLeader(id);
             setConfirmDeleteLeaderId(null);
-            setLeaderOk('تم حذف حساب القائد.');
+            setLeaderOk('تم حذف حساب الخادم.');
         } catch (err) {
-            setLeaderError(err instanceof Error ? err.message : 'تعذر حذف حساب القائد.');
+            setLeaderError(err instanceof Error ? err.message : 'تعذر حذف حساب الخادم.');
         } finally {
             setDeletingLeaderId(null);
         }
@@ -364,21 +366,21 @@ export function SettingsPanel({
             </section>
 
             {/* Section 2: Multi-Leader Accounts */}
-            <section className="app-settings-section" aria-label="حسابات القادة">
+            <section className="app-settings-section" aria-label="حسابات الخدام">
                 <div className="app-panel-head">
                     <div>
-                        <h2 className="app-panel-title">حسابات القادة</h2>
+                        <h2 className="app-panel-title">حسابات الخدام</h2>
                         <p className="app-panel-sub">
                             أنت مسجّل باسم: <strong>{currentLeaderName}</strong>{' '}
                             <span className="app-settings-role-pill">
-                                {isOwner ? 'القائد الرئيسي' : 'قائد'}
+                                {isOwner ? 'القائد الرئيسي' : 'خادم'}
                             </span>
                         </p>
                     </div>
                 </div>
 
                 {leaders.length === 0 ? (
-                    <p className="app-empty">لا يوجد قادة مسجلون حالياً.</p>
+                    <p className="app-empty">لا يوجد خدام مسجلون حالياً.</p>
                 ) : (
                     <div className="app-settings-leaders">
                         {leaders.map((leader) => {
@@ -395,7 +397,7 @@ export function SettingsPanel({
                                                 leader.role === 'owner' ? ' is-owner' : ''
                                             }`}
                                         >
-                                            {leader.role === 'owner' ? 'القائد الرئيسي' : 'قائد'}
+                                            {leader.role === 'owner' ? 'القائد الرئيسي' : 'خادم'}
                                         </span>
                                     </div>
 
@@ -438,32 +440,42 @@ export function SettingsPanel({
 
                 {isOwner ? (
                     <form className="app-settings-add-leader" onSubmit={handleAddLeader}>
-                        <h3 className="app-settings-sub-title">إضافة قائد جديد</h3>
+                        <h3 className="app-settings-sub-title">إضافة خادم جديد</h3>
                         <div className="app-inline-form">
                             <input
                                 type="text"
                                 className="app-input"
+                                autoComplete="off"
                                 value={leaderName}
                                 onChange={(e) => setLeaderName(e.target.value)}
-                                placeholder="اسم القائد"
+                                placeholder="اسم الخادم (اللي هيدخل بيه)"
                                 maxLength={60}
                                 disabled={leaderBusy}
-                                aria-label="اسم القائد"
+                                aria-label="اسم الخادم (اللي هيدخل بيه)"
                             />
                             <input
-                                type="text"
+                                type={showLeaderPassword ? 'text' : 'password'}
                                 className="app-input app-input-sm"
                                 dir="ltr"
-                                value={leaderCode}
-                                onChange={(e) => setLeaderCode(e.target.value)}
-                                placeholder="الكود السري (4-20)"
+                                autoComplete="new-password"
+                                value={leaderPassword}
+                                onChange={(e) => setLeaderPassword(e.target.value)}
+                                placeholder="كلمة المرور (4-20 حرف/رقم)"
                                 minLength={4}
                                 maxLength={20}
                                 disabled={leaderBusy}
-                                aria-label="الكود السري للقائد"
+                                aria-label="كلمة المرور للخادم"
                             />
+                            <button
+                                type="button"
+                                className="app-btn-ghost is-sm"
+                                disabled={leaderBusy}
+                                onClick={() => setShowLeaderPassword((prev) => !prev)}
+                            >
+                                {showLeaderPassword ? 'إخفاء' : 'إظهار'}
+                            </button>
                             <button type="submit" className="app-btn-primary" disabled={leaderBusy}>
-                                {leaderBusy ? 'جارٍ الإضافة...' : 'إضافة قائد'}
+                                {leaderBusy ? 'جارٍ الإضافة...' : 'إضافة خادم'}
                             </button>
                         </div>
                     </form>
