@@ -52,19 +52,16 @@ expensesRouter.post('/', async (req, res, next) => {
         const leaderName = req.leaderName ?? 'القائد الرئيسي';
         const expense = await store.addExpense(year, title, amount, category, leaderName);
 
-        void store
-            .addAudit(leaderName, 'إضافة مصروف', `${title} — ${amount} ج.م (${category} - ${year})`)
-            .catch(() => {});
-
-        void telegramService
-            .notifyExpense({
+        await Promise.allSettled([
+            store.addAudit(leaderName, 'إضافة مصروف', `${title} — ${amount} ج.م (${category} - ${year})`),
+            telegramService.notifyExpense({
                 title,
                 amount,
                 category,
                 spentBy: req.leaderName ?? 'القائد',
                 year,
-            })
-            .catch(() => {});
+            }),
+        ]);
 
         res.status(201).json({ expense });
     } catch (err) {

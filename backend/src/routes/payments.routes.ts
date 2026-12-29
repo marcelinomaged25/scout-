@@ -132,31 +132,25 @@ paymentsRouter.post('/submit', async (req, res, next) => {
             return;
         }
 
-        const pendingMonths = await store.submitPending(
-            boyNumber,
-            year,
-            months,
-            note,
-            receiptParsed.value,
-        );
+        const [pendingMonths, boys] = await Promise.all([
+            store.submitPending(boyNumber, year, months, note, receiptParsed.value),
+            store.listBoys(false).catch(() => []),
+        ]);
 
-        void (async () => {
-            try {
-                const boys = await store.listBoys(false);
-                const boyName = boys.find((b) => b.n === boyNumber)?.name ?? `شبل #${boyNumber}`;
-                await telegramService.notifyPendingTransfer({
-                    boyNumber,
-                    boyName,
-                    year: String(year),
-                    months,
-                    amount: months.length * config.fee,
-                    note,
-                    receiptUrl: receiptParsed.value,
-                });
-            } catch {
-                // ignore notification errors
-            }
-        })();
+        const boyName = boys.find((b) => b.n === boyNumber)?.name ?? `فرد #${boyNumber}`;
+        try {
+            await telegramService.notifyPendingTransfer({
+                boyNumber,
+                boyName,
+                year: String(year),
+                months,
+                amount: months.length * config.fee,
+                note,
+                receiptUrl: receiptParsed.value,
+            });
+        } catch {
+            // ignore notification errors so submission still succeeds
+        }
 
         res.status(201).json({ boyNumber, year: String(year), pendingMonths });
     } catch (err) {
@@ -191,8 +185,8 @@ paymentsRouter.post('/pending/approve', requireAdmin, async (req, res, next) => 
         const leaderName = req.leaderName ?? 'القائد الرئيسي';
         const paidMonths = await store.approvePending(boyNumber, year, months, leaderName);
         const monthNames = months.map((m) => config.months[m] ?? String(m)).join('، ');
-        void store
-            .addAudit(leaderName, 'تأكيد تحويل', `شبل #${boyNumber} — ${monthNames} (${year})`)
+        await store
+            .addAudit(leaderName, 'تأكيد تحويل', `فرد #${boyNumber} — ${monthNames} (${year})`)
             .catch(() => {});
         res.json({ boyNumber, year: String(year), paidMonths });
     } catch (err) {
@@ -214,8 +208,8 @@ paymentsRouter.post('/pending/reject', requireAdmin, async (req, res, next) => {
         const leaderName = req.leaderName ?? 'القائد الرئيسي';
         await store.rejectPending(boyNumber, year, months);
         const monthNames = months.map((m) => config.months[m] ?? String(m)).join('، ');
-        void store
-            .addAudit(leaderName, 'رفض تحويل', `شبل #${boyNumber} — ${monthNames} (${year})`)
+        await store
+            .addAudit(leaderName, 'رفض تحويل', `فرد #${boyNumber} — ${monthNames} (${year})`)
             .catch(() => {});
         res.json({ boyNumber, year: String(year), rejected: months });
     } catch (err) {
@@ -248,9 +242,9 @@ paymentsRouter.post('/toggle', requireAdmin, async (req, res, next) => {
         const monthName = config.months[month] ?? String(month);
         const action = result.paid ? 'تسجيل دفع' : 'إلغاء دفع';
         const details = result.paid
-            ? `شبل #${boyNumber} — ${monthName} ${year} (${method === 'instapay' ? 'إنستا باي' : 'كاش'})`
-            : `شبل #${boyNumber} — ${monthName} ${year}`;
-        void store.addAudit(leaderName, action, details).catch(() => {});
+            ? `فرد #${boyNumber} — ${monthName} ${year} (${method === 'instapay' ? 'إنستاباي' : 'كاش'})`
+            : `فرد #${boyNumber} — ${monthName} ${year}`;
+        await store.addAudit(leaderName, action, details).catch(() => {});
         res.json({
             boyNumber,
             year: String(year),
