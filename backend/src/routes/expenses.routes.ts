@@ -22,8 +22,13 @@ expensesRouter.get('/', async (req, res, next) => {
         }
 
         const expenses = await store.listExpenses(year);
-        const totalExpenses = expenses.reduce((sum, item) => sum + item.amount, 0);
-        res.json({ year: String(year), expenses, totalExpenses });
+        const totalExpenses = expenses
+            .filter((item) => item.kind !== 'support')
+            .reduce((sum, item) => sum + item.amount, 0);
+        const totalSupport = expenses
+            .filter((item) => item.kind === 'support')
+            .reduce((sum, item) => sum + item.amount, 0);
+        res.json({ year: String(year), expenses, totalExpenses, totalSupport });
     } catch (err) {
         next(err);
     }
@@ -31,13 +36,14 @@ expensesRouter.get('/', async (req, res, next) => {
 
 expensesRouter.post('/', async (req, res, next) => {
     try {
+        const kind = req.body?.kind === 'support' ? 'support' : 'expense';
         const title = sanitizeText(req.body?.title, 120);
         const amount = Number(req.body?.amount);
-        const category = sanitizeText(req.body?.category, 40) || 'عام';
+        const category = sanitizeText(req.body?.category, 40) || (kind === 'support' ? 'دعم' : 'عام');
         const year = req.body?.year !== undefined ? Number(req.body.year) : getActiveYear();
 
         if (!title || title.length < 1 || title.length > 120) {
-            res.status(400).json({ error: 'اكتب وصف المصروف بشكل صحيح.' });
+            res.status(400).json({ error: kind === 'support' ? 'اكتب مصدر أو وصف الدعم بشكل صحيح.' : 'اكتب وصف المصروف بشكل صحيح.' });
             return;
         }
         if (!Number.isInteger(amount) || amount <= 0 || amount > 1_000_000) {
@@ -49,16 +55,21 @@ expensesRouter.post('/', async (req, res, next) => {
             return;
         }
 
-        const leaderName = req.leaderName ?? 'القائد الرئيسي';
-        const expense = await store.addExpense(year, title, amount, category, leaderName);
+        const leaderName = req.leaderName ?? 'ماريسيلينو ماجد';
+        const expense = await store.addExpense(year, title, amount, category, leaderName, kind);
 
         await Promise.allSettled([
-            store.addAudit(leaderName, 'إضافة مصروف', `${title} — ${amount} ج.م (${category} - ${year})`),
+            store.addAudit(
+                leaderName,
+                kind === 'support' ? 'إضافة دعم للخزنة' : 'إضافة مصروف',
+                `${title} — ${amount} ج.م (${category} - ${year})`,
+            ),
             telegramService.notifyExpense({
+                kind,
                 title,
                 amount,
                 category,
-                spentBy: req.leaderName ?? 'القائد',
+                spentBy: leaderName,
                 year,
             }),
         ]);

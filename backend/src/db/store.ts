@@ -3,6 +3,7 @@ import type {
     AuditEntry,
     Boy,
     Expense,
+    ExpenseKind,
     Leader,
     LeaderRole,
     LeaderWithCode,
@@ -689,11 +690,12 @@ export const store = {
         const db = await getLocalDb();
         const rows = db
             .prepare(
-                'SELECT id, year, title, amount, category, spent_by, spent_at FROM expenses WHERE year = ? ORDER BY spent_at DESC, id DESC',
+                'SELECT id, year, kind, title, amount, category, spent_by, spent_at FROM expenses WHERE year = ? ORDER BY spent_at DESC, id DESC',
             )
             .all(yearNum) as Array<{
             id: number;
             year: number;
+            kind: string;
             title: string;
             amount: number;
             category: string;
@@ -703,6 +705,7 @@ export const store = {
         return rows.map((r) => ({
             id: String(r.id),
             year: r.year,
+            kind: r.kind === 'support' ? 'support' : 'expense',
             title: r.title,
             amount: r.amount,
             category: r.category,
@@ -717,8 +720,10 @@ export const store = {
         amount: number,
         category: string,
         spentBy: string | null,
+        kind: ExpenseKind = 'expense',
     ): Promise<Expense> {
-        const cleanCategory = category.trim() || 'عام';
+        const cleanKind: ExpenseKind = kind === 'support' ? 'support' : 'expense';
+        const cleanCategory = category.trim() || (cleanKind === 'support' ? 'دعم' : 'عام');
         if (useSupabase()) {
             return sbRpc<Expense>('scout_add_expense', {
                 p_year: yearNum,
@@ -726,18 +731,20 @@ export const store = {
                 p_amount: amount,
                 p_category: cleanCategory,
                 p_spent_by: spentBy,
+                p_kind: cleanKind,
             });
         }
         const db = await getLocalDb();
         const result = db
-            .prepare('INSERT INTO expenses (year, title, amount, category, spent_by) VALUES (?, ?, ?, ?, ?)')
-            .run(yearNum, title, amount, cleanCategory, spentBy);
+            .prepare('INSERT INTO expenses (year, kind, title, amount, category, spent_by) VALUES (?, ?, ?, ?, ?, ?)')
+            .run(yearNum, cleanKind, title, amount, cleanCategory, spentBy);
         const insertedId = Number(result.lastInsertRowid);
         const row = db
-            .prepare('SELECT id, year, title, amount, category, spent_by, spent_at FROM expenses WHERE id = ?')
+            .prepare('SELECT id, year, kind, title, amount, category, spent_by, spent_at FROM expenses WHERE id = ?')
             .get(insertedId) as {
             id: number;
             year: number;
+            kind: string;
             title: string;
             amount: number;
             category: string;
@@ -747,6 +754,7 @@ export const store = {
         return {
             id: String(row.id),
             year: row.year,
+            kind: row.kind === 'support' ? 'support' : 'expense',
             title: row.title,
             amount: row.amount,
             category: row.category,

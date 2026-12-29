@@ -9,6 +9,7 @@ export function AdminDashboard({
     collected,
     cashCollected,
     instapayCollected,
+    totalSupport,
     totalExpenses,
     outstanding,
     paidMonths,
@@ -25,6 +26,7 @@ export function AdminDashboard({
     collected: number;
     cashCollected: number;
     instapayCollected: number;
+    totalSupport: number;
     totalExpenses: number;
     outstanding: number;
     paidMonths: number;
@@ -38,7 +40,8 @@ export function AdminDashboard({
 }) {
     const [copied, setCopied] = useState(false);
     const pct = totalMonths > 0 ? Math.round((paidMonths / totalMonths) * 100) : 0;
-    const netBalance = collected - totalExpenses;
+    const netBalance = collected + totalSupport - totalExpenses;
+    const hasTreasuryActivity = totalExpenses > 0 || totalSupport > 0;
 
     async function handleCopy() {
         try {
@@ -96,10 +99,13 @@ export function AdminDashboard({
                     </small>
                 </div>
                 <div className="app-kpi">
-                    <span>{totalExpenses > 0 ? 'صافي الخزنة' : 'الباقي'}</span>
-                    <strong>{money(totalExpenses > 0 ? netBalance : outstanding)}</strong>
-                    {totalExpenses > 0 ? (
-                        <small className="app-kpi-sub">مصروفات: {money(totalExpenses)}</small>
+                    <span>{hasTreasuryActivity ? 'صافي الخزنة' : 'الباقي'}</span>
+                    <strong>{money(hasTreasuryActivity ? netBalance : outstanding)}</strong>
+                    {hasTreasuryActivity ? (
+                        <small className="app-kpi-sub">
+                            {totalSupport > 0 ? `دعم: +${money(totalSupport)} • ` : ''}
+                            مصروفات: {money(totalExpenses)}
+                        </small>
                     ) : null}
                 </div>
                 <div className="app-kpi">

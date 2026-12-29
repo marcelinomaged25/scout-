@@ -83,6 +83,7 @@ export interface PendingTransferNotificationPayload {
 }
 
 export interface ExpenseNotificationPayload {
+    kind?: 'expense' | 'support';
     title: string;
     amount: number;
     category: string;
@@ -541,12 +542,15 @@ export const telegramService = {
                 return;
             }
 
+            const isSupport = payload.kind === 'support';
             const text = [
-                '💸 <b>مصروف جديد — خزنة فريق أشبال</b>',
+                isSupport
+                    ? '💚 <b>دعم جديد — خزنة فريق أشبال</b>'
+                    : '💸 <b>مصروف جديد — خزنة فريق أشبال</b>',
                 '',
                 `🏷️ <b>البند:</b> ${escapeHtml(payload.title)}`,
                 `📂 <b>التصنيف:</b> ${escapeHtml(payload.category)}`,
-                `💰 <b>المبلغ:</b> ${payload.amount} جنيه`,
+                `💰 <b>المبلغ:</b> ${isSupport ? '+' : '-'}${payload.amount} جنيه`,
                 `👤 <b>بواسطة:</b> ${escapeHtml(payload.spentBy)}`,
                 `📅 <b>السنة:</b> ${payload.year}`,
             ].join('\n');

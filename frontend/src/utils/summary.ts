@@ -10,6 +10,7 @@ export interface BuildMonthlyLeaderSummaryParams {
     yearMeta?: YearPaymentMeta;
     fee: number;
     totalExpenses: number;
+    totalSupport?: number;
 }
 
 export function buildMonthlyLeaderSummary({
@@ -21,6 +22,7 @@ export function buildMonthlyLeaderSummary({
     yearMeta,
     fee,
     totalExpenses,
+    totalSupport = 0,
 }: BuildMonthlyLeaderSummaryParams): string {
     const safeMonthIndex = Math.max(0, Math.min(monthIndex, Math.max(0, months.length - 1)));
     const monthName = months[safeMonthIndex] ?? `شهر ${safeMonthIndex + 1}`;
@@ -58,7 +60,7 @@ export function buildMonthlyLeaderSummary({
     const yearCollected = yearPaidMonthsCount * fee;
     const cashCollected = cashMonthsCount * fee;
     const instapayCollected = instapayMonthsCount * fee;
-    const netBalance = yearCollected - totalExpenses;
+    const netBalance = yearCollected + totalSupport - totalExpenses;
 
     const lines = [
         `📊 ملخص اشتراكات فريق أشبال — ${monthName} ${year}`,
@@ -69,8 +71,9 @@ export function buildMonthlyLeaderSummary({
         `• إجمالي تحصيل الشهر: ${money(monthCollected)}`,
         '',
         `💰 ملخص الخزينة لسنة ${year}:`,
-        `• إجمالي المحصّل: ${money(yearCollected)}`,
+        `• إجمالي المحصّل (اشتراكات): ${money(yearCollected)}`,
         `• كاش: ${money(cashCollected)} | إنستاباي: ${money(instapayCollected)}`,
+        ...(totalSupport > 0 ? [`• الدعم والتبرعات: +${money(totalSupport)}`] : []),
         `• إجمالي المصروفات: ${money(totalExpenses)}`,
         `• صافي رصيد الخزينة: ${money(netBalance)}`,
     ];

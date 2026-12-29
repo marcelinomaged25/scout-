@@ -4,6 +4,7 @@ import type {
     Boy,
     BoyYearHistory,
     Expense,
+    ExpenseKind,
     Leader,
     LeaderRole,
     PaymentMethod,
@@ -140,13 +141,13 @@ export const api = {
             body: JSON.stringify({ records }),
         }),
 
-    // Expenses (Team Treasury)
+    // Expenses & Support (Team Treasury)
     getExpenses: (year: string) =>
-        request<{ year: number; expenses: Expense[]; totalExpenses: number }>(
+        request<{ year: number; expenses: Expense[]; totalExpenses: number; totalSupport?: number }>(
             `/expenses?year=${encodeURIComponent(year)}`,
         ),
 
-    addExpense: (payload: { year: number; title: string; amount: number; category: string }) =>
+    addExpense: (payload: { year: number; kind?: ExpenseKind; title: string; amount: number; category: string }) =>
         request<{ expense: Expense }>('/expenses', {
             method: 'POST',
             body: JSON.stringify(payload),

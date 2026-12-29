@@ -16,6 +16,7 @@ import type {
     AuditEntry,
     Boy,
     Expense,
+    ExpenseKind,
     Leader,
     LeaderRole,
     PaymentMethod,
@@ -319,9 +320,10 @@ export default function App() {
     );
 
     const handleAddExpense = useCallback(
-        async (input: { title: string; amount: number; category: string }) => {
+        async (input: { kind: ExpenseKind; title: string; amount: number; category: string }) => {
             const { expense } = await api.addExpense({
                 year: Number(year),
+                kind: input.kind,
                 title: input.title,
                 amount: input.amount,
                 category: input.category,
@@ -416,7 +418,14 @@ export default function App() {
         return { cashCollected: cash, instapayCollected: instapay };
     }, [boys, yearRecords, yearMeta, config.fee]);
 
-    const totalExpenses = useMemo(() => expenses.reduce((sum, e) => sum + e.amount, 0), [expenses]);
+    const totalExpenses = useMemo(
+        () => expenses.filter((e) => e.kind !== 'support').reduce((sum, e) => sum + e.amount, 0),
+        [expenses],
+    );
+    const totalSupport = useMemo(
+        () => expenses.filter((e) => e.kind === 'support').reduce((sum, e) => sum + e.amount, 0),
+        [expenses],
+    );
     const collected = paidMonths * config.fee;
     const outstanding = boys.length * config.yearFee - collected;
     const doneBoys = boys.filter(
@@ -434,9 +443,10 @@ export default function App() {
             yearMeta,
             fee: config.fee,
             totalExpenses,
+            totalSupport,
         });
         await navigator.clipboard.writeText(text);
-    }, [year, openMonthsCount, config.months, config.fee, boys, yearRecords, yearMeta, totalExpenses]);
+    }, [year, openMonthsCount, config.months, config.fee, boys, yearRecords, yearMeta, totalExpenses, totalSupport]);
 
     const remindersCount = useMemo(() => {
         const targetMonths =
@@ -547,6 +557,7 @@ export default function App() {
                             collected={collected}
                             cashCollected={cashCollected}
                             instapayCollected={instapayCollected}
+                            totalSupport={totalSupport}
                             totalExpenses={totalExpenses}
                             outstanding={outstanding}
                             paidMonths={paidMonths}

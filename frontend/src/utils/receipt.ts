@@ -151,7 +151,7 @@ function wrapRtlText(
     return lines;
 }
 
-export function downloadReceiptPng({
+function renderReceiptCanvas({
     boyName,
     year,
     paidMonths,
@@ -160,7 +160,7 @@ export function downloadReceiptPng({
     methodLabel,
     leaderName,
     dateLabel,
-}: DownloadReceiptPngParams): void {
+}: DownloadReceiptPngParams): { canvas: HTMLCanvasElement; filename: string } | null {
     const width = 900;
     const height = 620;
     const canvas = document.createElement('canvas');
@@ -168,7 +168,7 @@ export function downloadReceiptPng({
     canvas.height = height;
 
     const ctx = canvas.getContext('2d');
-    if (!ctx) return;
+    if (!ctx) return null;
 
     const sorted = normalizeMonths(paidMonths);
     const total = sorted.length * fee;
@@ -396,10 +396,72 @@ export function downloadReceiptPng({
     const safeBoyName = boyName.trim().replace(/[\\/:*?"<>|]/g, '-');
     const filename = `ايصال-${safeBoyName || 'فرد'}-${year}.png`;
 
+    return { canvas, filename };
+}
+
+export function downloadReceiptPng(params: DownloadReceiptPngParams): void {
+    const rendered = renderReceiptCanvas(params);
+    if (!rendered) return;
+    const { canvas, filename } = rendered;
+
     const link = document.createElement('a');
     link.download = filename;
     link.href = canvas.toDataURL('image/png');
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+}
+
+export async function sendReceiptImageToWhatsApp(
+    params: DownloadReceiptPngParams & { phone?: string | null },
+): Promise<'shared' | 'downloaded-and-opened'> {
+    const rendered = renderReceiptCanvas(params);
+    const waUrl = buildWhatsAppReceiptUrl({
+        boyName: params.boyName,
+        year: params.year,
+        paidMonths: params.paidMonths,
+        months: params.months,
+        fee: params.fee,
+        methodLabel: params.methodLabel,
+        leaderName: params.leaderName,
+        phone: params.phone,
+    });
+
+    if (rendered) {
+        const { canvas, filename } = rendered;
+        const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+        if (blob) {
+            const file = new File([blob], filename, { type: 'image/png' });
+            const nav = navigator as Navigator & {
+                canShare?: (data?: ShareData) => boolean;
+            };
+            if (typeof nav.share === 'function' && nav.canShare?.({ files: [file] })) {
+                try {
+                    await nav.share({
+                        files: [file],
+                        title: `إيصال اشتراك — ${params.boyName}`,
+                        text: `✅ إيصال سداد اشتراك فريق أشبال — ${params.boyName} (سنة ${params.year})`,
+                    });
+                    return 'shared';
+                } catch (err) {
+                    if (err instanceof Error && err.name === 'AbortError') {
+                        return 'shared';
+                    }
+                }
+            }
+
+            // Fallback (desktop browsers): auto-save PNG and open WhatsApp chat
+            const objectUrl = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.download = filename;
+            link.href = objectUrl;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            window.setTimeout(() => URL.revokeObjectURL(objectUrl), 4000);
+        }
+    }
+
+    window.open(waUrl, '_blank', 'noopener,noreferrer');
+    return 'downloaded-and-opened';
 }

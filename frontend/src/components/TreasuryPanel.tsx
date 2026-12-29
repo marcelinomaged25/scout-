@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import type { Expense } from '../types';
+import type { Expense, ExpenseKind } from '../types';
 import { money } from '../utils/format';
 
 const EXPENSE_CATEGORIES = ['رحلات', 'أدوات', 'هدايا', 'طباعة', 'عام'] as const;
+const SUPPORT_CATEGORIES = ['دعم كنيسة', 'تبرع', 'رعاية رحلة', 'أخرى'] as const;
 
 export interface TreasuryPanelProps {
     year: string;
@@ -10,14 +11,18 @@ export interface TreasuryPanelProps {
     cashCollected: number;
     instapayCollected: number;
     expenses: Expense[];
-    onAddExpense: (input: { title: string; amount: number; category: string }) => Promise<void>;
+    onAddExpense: (input: { kind: ExpenseKind; title: string; amount: number; category: string }) => Promise<void>;
     onDeleteExpense: (id: string) => Promise<void>;
 }
 
 function formatArabicDate(iso: string): string {
     const date = new Date(iso);
     if (Number.isNaN(date.getTime())) return iso;
-    return date.toLocaleDateString('ar-EG');
+    return date.toLocaleDateString('ar-EG', {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+    });
 }
 
 export function TreasuryPanel({
@@ -29,82 +34,98 @@ export function TreasuryPanel({
     onAddExpense,
     onDeleteExpense,
 }: TreasuryPanelProps) {
+    const [kind, setKind] = useState<ExpenseKind>('expense');
     const [title, setTitle] = useState('');
-    const [amountText, setAmountText] = useState('');
+    const [amountInput, setAmountInput] = useState('');
     const [category, setCategory] = useState<string>('عام');
-    const [submitting, setSubmitting] = useState(false);
-    const [busyDeleteId, setBusyDeleteId] = useState<string | null>(null);
+    const [busy, setBusy] = useState(false);
+    const [deletingId, setDeletingId] = useState<string | null>(null);
     const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
     const [okNote, setOkNote] = useState('');
-    const [errorNote, setErrorNote] = useState('');
+    const [errNote, setErrNote] = useState('');
 
-    const totalExpenses = expenses.reduce((sum, item) => sum + item.amount, 0);
-    const netBalance = collected - totalExpenses;
+    const totalExpenses = expenses
+        .filter((e) => e.kind !== 'support')
+        .reduce((sum, e) => sum + e.amount, 0);
+    const totalSupport = expenses
+        .filter((e) => e.kind === 'support')
+        .reduce((sum, e) => sum + e.amount, 0);
+    const netBalance = collected + totalSupport - totalExpenses;
+    const isPositive = netBalance >= 0;
+
+    const categories = kind === 'support' ? SUPPORT_CATEGORIES : EXPENSE_CATEGORIES;
+
+    function handleKindSwitch(nextKind: ExpenseKind) {
+        setKind(nextKind);
+        setCategory(nextKind === 'support' ? 'تبرع' : 'عام');
+        setOkNote('');
+        setErrNote('');
+    }
 
     async function handleSubmit(e: React.FormEvent) {
         e.preventDefault();
         setOkNote('');
-        setErrorNote('');
+        setErrNote('');
 
         const cleanTitle = title.trim();
-        const parsedAmount = Number(amountText);
+        const amount = Math.round(Number(amountInput));
 
         if (!cleanTitle) {
-            setErrorNote('اكتب بيان المصروف الأول.');
+            setErrNote(kind === 'support' ? 'اكتب مصدر أو بيان الدعم.' : 'اكتب بيان المصروف الأول.');
             return;
         }
-        if (!Number.isFinite(parsedAmount) || parsedAmount < 1) {
-            setErrorNote('اكتب مبلغ صحيح أكبر من أو يساوي 1 جنيه.');
+        if (!Number.isFinite(amount) || amount < 1) {
+            setErrNote('اكتب مبلغ صحيح أكبر من 0.');
             return;
         }
 
-        setSubmitting(true);
+        setBusy(true);
         try {
-            await onAddExpense({
-                title: cleanTitle,
-                amount: Math.round(parsedAmount),
-                category,
-            });
+            await onAddExpense({ kind, title: cleanTitle, amount, category });
             setTitle('');
-            setAmountText('');
-            setCategory('عام');
-            setOkNote('تم تسجيل المصروف في الخزنة بنجاح.');
+            setAmountInput('');
+            setCategory(kind === 'support' ? 'تبرع' : 'عام');
+            setOkNote(
+                kind === 'support'
+                    ? `تم تسجيل دعم "${cleanTitle}" (+${money(amount)}) في الخزنة.`
+                    : `تم تسجيل مصروف "${cleanTitle}" (-${money(amount)}) بنجاح.`,
+            );
         } catch (err) {
-            setErrorNote(err instanceof Error ? err.message : 'تعذر تسجيل المصروف.');
+            setErrNote(err instanceof Error ? err.message : 'تعذر تسجيل الحركة في الخزنة.');
         } finally {
-            setSubmitting(false);
+            setBusy(false);
         }
     }
 
     async function handleDelete(id: string) {
         setOkNote('');
-        setErrorNote('');
-        setBusyDeleteId(id);
+        setErrNote('');
+        setDeletingId(id);
         try {
             await onDeleteExpense(id);
             setConfirmDeleteId(null);
-            setOkNote('تم حذف المصروف من الخزنة.');
+            setOkNote('تم حذف الحركة من سجل الخزنة.');
         } catch (err) {
-            setErrorNote(err instanceof Error ? err.message : 'تعذر حذف المصروف.');
+            setErrNote(err instanceof Error ? err.message : 'تعذر الحذف.');
         } finally {
-            setBusyDeleteId(null);
+            setDeletingId(null);
         }
     }
 
     return (
-        <div className="app-treasury">
+        <section className="app-treasury" aria-label="خزنة فريق أشبال">
             <div className="app-panel-head">
                 <div>
-                    <h2 className="app-panel-title">خزنة فريق أشبال ({year})</h2>
+                    <h2 className="app-panel-title">خزنة الفريق ({year})</h2>
                     <p className="app-panel-sub">
-                        متابعة المحصّل من الاشتراكات والمصروفات والرصيد الصافي المتاح في الخزنة.
+                        متابعة الاشتراكات والدعم والمصروفات والرصيد الصافي في الخزنة
                     </p>
                 </div>
             </div>
 
             <div className="app-treasury-kpis">
                 <div className="app-kpi app-treasury-kpi">
-                    <span>إجمالي المحصّل ({year})</span>
+                    <span>اشتراكات محصّلة ({year})</span>
                     <strong>{money(collected)}</strong>
                     <small className="app-treasury-kpi-sub">
                         كاش: {money(cashCollected)} • إنستاباي: {money(instapayCollected)}
@@ -112,66 +133,96 @@ export function TreasuryPanel({
                 </div>
 
                 <div className="app-kpi app-treasury-kpi">
+                    <span>الدعم والتبرعات</span>
+                    <strong className="app-treasury-support-val">+{money(totalSupport)}</strong>
+                    <small className="app-treasury-kpi-sub">غير الاشتراكات الشهرية</small>
+                </div>
+
+                <div className="app-kpi app-treasury-kpi">
                     <span>إجمالي المصروفات</span>
-                    <strong className="app-treasury-expense-val">{money(totalExpenses)}</strong>
-                    <small className="app-treasury-kpi-sub">عدد البنود المسجّلة: {expenses.length}</small>
+                    <strong className="app-treasury-expense-val">-{money(totalExpenses)}</strong>
+                    <small className="app-treasury-kpi-sub">
+                        {expenses.filter((e) => e.kind !== 'support').length} بند مصروف
+                    </small>
                 </div>
 
                 <div
-                    className={`app-kpi app-treasury-kpi ${
-                        netBalance >= 0 ? 'is-positive' : 'is-negative'
-                    }`}
+                    className={`app-kpi app-treasury-kpi${isPositive ? ' is-positive' : ' is-negative'}`}
                 >
                     <span>الرصيد الصافي في الخزنة</span>
                     <strong>{money(netBalance)}</strong>
                     <small className="app-treasury-kpi-sub">
-                        {netBalance >= 0 ? 'الرصيد متزن وموجب ✓' : 'تنبيه: المصروفات أعلى من المحصّل'}
+                        الاشتراكات + الدعم − المصروفات
                     </small>
                 </div>
             </div>
 
             <form className="app-treasury-form" onSubmit={handleSubmit}>
-                <div className="app-treasury-form-head">
-                    <h3 className="app-treasury-section-title">تسجيل مصروف جديد</h3>
-                </div>
-
-                <div className="app-inline-form app-treasury-inputs">
-                    <input
-                        type="text"
-                        className="app-input"
-                        value={title}
-                        onChange={(e) => setTitle(e.target.value)}
-                        placeholder="بيان المصروف، مثلاً: أدوات كشافة أو رحلة"
-                        maxLength={120}
-                        disabled={submitting}
-                        aria-label="بيان المصروف"
-                    />
-                    <input
-                        type="number"
-                        className="app-input app-input-sm"
-                        value={amountText}
-                        onChange={(e) => setAmountText(e.target.value)}
-                        placeholder="المبلغ بالجنيه"
-                        min={1}
-                        step={1}
-                        inputMode="numeric"
-                        disabled={submitting}
-                        aria-label="المبلغ بالجنيه"
-                    />
-                    <button type="submit" className="app-btn-primary" disabled={submitting}>
-                        {submitting ? 'جارٍ التسجيل...' : 'تسجيل مصروف'}
+                <div className="app-treasury-kind-bar" role="group" aria-label="نوع الحركة">
+                    <button
+                        type="button"
+                        className={`app-pill${kind === 'expense' ? ' is-active' : ''}`}
+                        aria-pressed={kind === 'expense'}
+                        onClick={() => handleKindSwitch('expense')}
+                    >
+                        − تسجيل مصروف
+                    </button>
+                    <button
+                        type="button"
+                        className={`app-pill is-support-tab${kind === 'support' ? ' is-active' : ''}`}
+                        aria-pressed={kind === 'support'}
+                        onClick={() => handleKindSwitch('support')}
+                    >
+                        + تسجيل دعم / تبرع
                     </button>
                 </div>
 
-                <div className="app-treasury-cats" role="group" aria-label="تصنيف المصروف">
+                <div className="app-treasury-inputs">
+                    <input
+                        className="app-input"
+                        type="text"
+                        maxLength={120}
+                        placeholder={
+                            kind === 'support'
+                                ? 'مصدر الدعم أو الوصف (مثلاً: دعم الكنيسة أو تبرع ولي أمر)'
+                                : 'بيان المصروف، مثلاً: أدوات كشافة أو رحلة'
+                        }
+                        aria-label={kind === 'support' ? 'مصدر الدعم' : 'بيان المصروف'}
+                        value={title}
+                        onChange={(e) => setTitle(e.target.value)}
+                        disabled={busy}
+                    />
+                    <input
+                        className="app-input"
+                        type="number"
+                        min={1}
+                        step={1}
+                        inputMode="numeric"
+                        placeholder="المبلغ بالجنيه"
+                        aria-label="المبلغ بالجنيه"
+                        value={amountInput}
+                        onChange={(e) => setAmountInput(e.target.value)}
+                        disabled={busy}
+                    />
+                    <button
+                        type="submit"
+                        className={kind === 'support' ? 'app-btn-support' : 'app-btn-primary'}
+                        disabled={busy}
+                    >
+                        {busy ? 'جاري التسجيل...' : kind === 'support' ? 'تسجيل دعم' : 'تسجيل مصروف'}
+                    </button>
+                </div>
+
+                <div className="app-treasury-cats" role="group" aria-label="التصنيف">
                     <span className="app-treasury-cats-label">التصنيف:</span>
-                    {EXPENSE_CATEGORIES.map((cat) => (
+                    {categories.map((cat) => (
                         <button
                             key={cat}
                             type="button"
-                            className={`app-pill${category === cat ? ' is-active' : ''}`}
-                            disabled={submitting}
+                            className={`app-pill is-sm${category === cat ? ' is-active' : ''}`}
+                            aria-pressed={category === cat}
                             onClick={() => setCategory(cat)}
+                            disabled={busy}
                         >
                             {cat}
                         </button>
@@ -179,55 +230,61 @@ export function TreasuryPanel({
                 </div>
 
                 {okNote ? <p className="app-ok-note">{okNote}</p> : null}
-                {errorNote ? <p className="app-warn-note">{errorNote}</p> : null}
+                {errNote ? (
+                    <p className="app-warn-note" role="alert">
+                        {errNote}
+                    </p>
+                ) : null}
             </form>
 
             <div className="app-treasury-list-wrap">
-                <h3 className="app-treasury-section-title">سجل المصروفات ({expenses.length})</h3>
-
+                <h3 className="app-treasury-section-title">سجل حركات الخزنة ({expenses.length})</h3>
                 {expenses.length === 0 ? (
-                    <p className="app-empty">مفيش مصروفات مسجّلة لسنة {year} حتى الآن.</p>
+                    <p className="app-empty">لا توجد مصروفات أو مبالغ دعم مسجلة لسنة {year} حتى الآن.</p>
                 ) : (
                     <div className="app-treasury-list">
-                        {expenses.map((expense) => {
-                            const isBusy = busyDeleteId === expense.id;
-                            const isConfirming = confirmDeleteId === expense.id;
+                        {expenses.map((item) => {
+                            const isSupport = item.kind === 'support';
+                            const isConfirming = confirmDeleteId === item.id;
+                            const isDeleting = deletingId === item.id;
                             return (
-                                <div key={expense.id} className="app-treasury-row">
+                                <div key={item.id} className="app-treasury-row">
                                     <div className="app-treasury-row-info">
                                         <div className="app-treasury-row-head">
-                                            <strong className="app-treasury-row-title">
-                                                {expense.title}
-                                            </strong>
-                                            <span className="app-treasury-cat">{expense.category}</span>
+                                            <strong className="app-treasury-row-title">{item.title}</strong>
+                                            <span
+                                                className={`app-treasury-cat${isSupport ? ' is-support' : ''}`}
+                                            >
+                                                {isSupport ? `دعم • ${item.category}` : item.category}
+                                            </span>
                                         </div>
                                         <div className="app-treasury-row-meta">
-                                            <span>{formatArabicDate(expense.spentAt)}</span>
-                                            {expense.spentBy ? (
-                                                <span>• بواسطة: {expense.spentBy}</span>
-                                            ) : null}
+                                            <span>{formatArabicDate(item.spentAt)}</span>
+                                            {item.spentBy ? <span> • بواسطة: {item.spentBy}</span> : null}
                                         </div>
                                     </div>
 
                                     <div className="app-treasury-row-side">
-                                        <strong className="app-treasury-amount">
-                                            - {money(expense.amount)}
+                                        <strong
+                                            className={`app-treasury-amount${isSupport ? ' is-support' : ''}`}
+                                        >
+                                            {isSupport ? `+ ${money(item.amount)}` : `- ${money(item.amount)}`}
                                         </strong>
 
                                         {isConfirming ? (
                                             <div className="app-treasury-confirm">
                                                 <button
                                                     type="button"
-                                                    className="app-btn-danger"
-                                                    disabled={isBusy}
-                                                    onClick={() => handleDelete(expense.id)}
+                                                    className="app-btn-danger is-sm"
+                                                    disabled={isDeleting}
+                                                    onClick={() => handleDelete(item.id)}
                                                 >
-                                                    {isBusy ? 'جارٍ الحذف...' : 'تأكيد الحذف'}
+                                                    {isDeleting ? 'جاري الحذف...' : 'تأكيد'}
                                                 </button>
                                                 <button
                                                     type="button"
-                                                    className="app-btn-ghost"
-                                                    disabled={isBusy}
+                                                    className="app-btn-ghost is-sm"
+                                                    disabled={isDeleting}
                                                     onClick={() => setConfirmDeleteId(null)}
                                                 >
                                                     إلغاء
@@ -236,9 +293,8 @@ export function TreasuryPanel({
                                         ) : (
                                             <button
                                                 type="button"
-                                                className="app-btn-danger"
-                                                disabled={isBusy}
-                                                onClick={() => setConfirmDeleteId(expense.id)}
+                                                className="app-btn-ghost is-sm is-danger"
+                                                onClick={() => setConfirmDeleteId(item.id)}
                                             >
                                                 حذف
                                             </button>
@@ -250,6 +306,6 @@ export function TreasuryPanel({
                     </div>
                 )}
             </div>
-        </div>
+        </section>
     );
 }

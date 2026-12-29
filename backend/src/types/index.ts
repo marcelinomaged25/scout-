@@ -28,9 +28,12 @@ export interface PendingRequest {
     amount: number;
 }
 
+export type ExpenseKind = 'expense' | 'support';
+
 export interface Expense {
     id: string;
     year: number;
+    kind: ExpenseKind;
     title: string;
     amount: number;
     category: string;

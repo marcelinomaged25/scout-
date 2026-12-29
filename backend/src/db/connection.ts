@@ -51,6 +51,12 @@ export function getDb(): DatabaseSync {
         db.exec('ALTER TABLE payments ADD COLUMN recorded_by TEXT');
     }
 
+    const expCols = db.prepare('PRAGMA table_info(expenses)').all() as Array<{ name: string }>;
+    const expColNames = new Set(expCols.map((c) => c.name));
+    if (!expColNames.has('kind')) {
+        db.exec("ALTER TABLE expenses ADD COLUMN kind TEXT NOT NULL DEFAULT 'expense'");
+    }
+
     const row = db.prepare('SELECT COUNT(*) AS count FROM boys').get() as { count: number };
     if (row.count === 0 && fs.existsSync(config.seedPath)) {
         const seedSql = fs.readFileSync(config.seedPath, 'utf-8');

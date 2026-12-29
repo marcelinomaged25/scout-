@@ -2600,3 +2600,53 @@ select:focus-visible {
     align-items: center;
     justify-content: center;
 }
+
+
+/* ── Treasury Support Entries ──────────────────────────────────────────── */
+.app-treasury-kind-bar {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.app-treasury-support-val,
+.app-treasury-amount.is-support {
+    color: var(--success);
+}
+
+.app-treasury-cat.is-support {
+    background: var(--success-soft);
+    color: var(--success);
+    border-color: var(--success);
+}
+
+.app-pill.is-support-tab.is-active {
+    background: var(--success);
+    color: #ffffff;
+}
+
+.app-btn-support {
+    min-height: 44px;
+    padding: 0 20px;
+    border-radius: 999px;
+    border: 2px solid var(--border);
+    background: var(--success);
+    color: #ffffff;
+    font-size: 14px;
+    font-weight: 800;
+    box-shadow: var(--shadow-sm);
+    cursor: pointer;
+    white-space: nowrap;
+    transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+}
+
+.app-btn-support:hover:not(:disabled) {
+    filter: brightness(0.95);
+    transform: translateY(-2px);
+    box-shadow: var(--shadow);
+}
+
+.app-btn-support:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}

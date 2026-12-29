@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS years (
 CREATE TABLE IF NOT EXISTS expenses (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     year INTEGER NOT NULL CHECK (year >= 2027),
+    kind TEXT NOT NULL DEFAULT 'expense' CHECK (kind IN ('expense', 'support')),
     title TEXT NOT NULL,
     amount INTEGER NOT NULL CHECK (amount > 0),
     category TEXT NOT NULL DEFAULT 'عام',

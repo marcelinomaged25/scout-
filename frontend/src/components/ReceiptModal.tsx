@@ -1,7 +1,7 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Boy, PaymentMeta } from '../types';
 import { money } from '../utils/format';
-import { buildWhatsAppReceiptUrl, downloadReceiptPng } from '../utils/receipt';
+import { downloadReceiptPng, sendReceiptImageToWhatsApp } from '../utils/receipt';
 
 export interface ReceiptModalProps {
     boy: Boy;
@@ -96,6 +96,8 @@ export function ReceiptModal({
 
     const phone1 = boy.phone1?.trim() || null;
     const phone2 = boy.phone2?.trim() || null;
+    const [shareBusy, setShareBusy] = useState(false);
+    const [shareNote, setShareNote] = useState('');
 
     function handleDownloadPng() {
         downloadReceiptPng({
@@ -108,41 +110,31 @@ export function ReceiptModal({
             leaderName: resolvedLeader,
             dateLabel,
         });
+        setShareNote('تم حفظ صورة الإيصال على جهازك.');
     }
 
-    const whatsappUrl1 = buildWhatsAppReceiptUrl({
-        boyName: boy.name,
-        year,
-        paidMonths: sortedPaid,
-        months,
-        fee,
-        methodLabel,
-        leaderName: resolvedLeader,
-        phone: phone1 ?? phone2,
-    });
-
-    const whatsappUrl2 = phone2
-        ? buildWhatsAppReceiptUrl({
-              boyName: boy.name,
-              year,
-              paidMonths: sortedPaid,
-              months,
-              fee,
-              methodLabel,
-              leaderName: resolvedLeader,
-              phone: phone2,
-          })
-        : null;
-
-    const whatsappShareUrl = buildWhatsAppReceiptUrl({
-        boyName: boy.name,
-        year,
-        paidMonths: sortedPaid,
-        months,
-        fee,
-        methodLabel,
-        leaderName: resolvedLeader,
-    });
+    async function handleSendImageWhatsApp(targetPhone?: string | null) {
+        setShareBusy(true);
+        setShareNote('');
+        try {
+            const outcome = await sendReceiptImageToWhatsApp({
+                boyName: boy.name,
+                year,
+                paidMonths: sortedPaid,
+                months,
+                fee,
+                methodLabel,
+                leaderName: resolvedLeader,
+                dateLabel,
+                phone: targetPhone,
+            });
+            if (outcome === 'downloaded-and-opened') {
+                setShareNote('تم حفظ صورة الإيصال وفتح شات واتساب — أرفق الصورة وابعتها!');
+            }
+        } finally {
+            setShareBusy(false);
+        }
+    }
 
     return (
         <div className="app-modal-backdrop" onClick={onClose}>
@@ -420,6 +412,39 @@ export function ReceiptModal({
 
                 {/* Action buttons */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                    {phone1 && phone2 ? (
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                            <button
+                                type="button"
+                                className="app-btn-whatsapp"
+                                disabled={shareBusy}
+                                onClick={() => void handleSendImageWhatsApp(phone1)}
+                                style={{ width: '100%' }}
+                            >
+                                إرسال الصورة (واتساب 1)
+                            </button>
+                            <button
+                                type="button"
+                                className="app-btn-whatsapp"
+                                disabled={shareBusy}
+                                onClick={() => void handleSendImageWhatsApp(phone2)}
+                                style={{ width: '100%' }}
+                            >
+                                إرسال الصورة (واتساب 2)
+                            </button>
+                        </div>
+                    ) : (
+                        <button
+                            type="button"
+                            className="app-btn-whatsapp"
+                            disabled={shareBusy}
+                            onClick={() => void handleSendImageWhatsApp(phone1 ?? phone2)}
+                            style={{ width: '100%' }}
+                        >
+                            {shareBusy ? 'جاري تجهيز الصورة...' : 'إرسال صورة الإيصال على واتساب'}
+                        </button>
+                    )}
+
                     <button
                         type="button"
                         className="app-btn-primary"
@@ -429,48 +454,11 @@ export function ReceiptModal({
                         تحميل صورة الإيصال (PNG)
                     </button>
 
-                    {phone1 && phone2 && whatsappUrl2 ? (
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-                            <a
-                                className="app-btn-whatsapp"
-                                href={whatsappUrl1}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                style={{ textAlign: 'center', textDecoration: 'none' }}
-                            >
-                                واتساب 1
-                            </a>
-                            <a
-                                className="app-btn-whatsapp"
-                                href={whatsappUrl2}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                style={{ textAlign: 'center', textDecoration: 'none' }}
-                            >
-                                واتساب 2
-                            </a>
-                        </div>
-                    ) : phone1 || phone2 ? (
-                        <a
-                            className="app-btn-whatsapp"
-                            href={whatsappUrl1}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            style={{ width: '100%', textAlign: 'center', textDecoration: 'none' }}
-                        >
-                            إرسال إيصال واتساب
-                        </a>
-                    ) : (
-                        <a
-                            className="app-btn-whatsapp"
-                            href={whatsappShareUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            style={{ width: '100%', textAlign: 'center', textDecoration: 'none' }}
-                        >
-                            مشاركة عبر واتساب
-                        </a>
-                    )}
+                    {shareNote ? (
+                        <p className="app-ok-note" style={{ margin: 0, textAlign: 'center' }}>
+                            {shareNote}
+                        </p>
+                    ) : null}
 
                     <button
                         type="button"
