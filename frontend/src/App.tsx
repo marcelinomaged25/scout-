@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { api, setStoredToken } from './api/client';
+import { api, getStoredSessionHint, setStoredToken } from './api/client';
 import { AdminDashboard, type AdminTab } from './components/AdminDashboard';
 import { BackupPanel } from './components/BackupPanel';
 import { BoyDetail } from './components/BoyDetail';
@@ -33,6 +33,28 @@ import { buildWhatsAppReminderUrl } from './utils/whatsapp';
 
 type ParentStep = 'welcome' | 'search' | 'detail';
 
+const SECTION_STORAGE_KEY = 'shb-active-section.v1';
+
+function getStoredSection(isOwner: boolean): ServantSection {
+    try {
+        const raw = window.sessionStorage.getItem(SECTION_STORAGE_KEY);
+        if (raw === 'hub' || raw === 'subscriptions' || raw === 'team') return raw;
+        if (raw === 'settings' && isOwner) return raw;
+    } catch {
+        // Ignore storage errors
+    }
+    return 'hub';
+}
+
+function setStoredSection(section: ServantSection | null) {
+    try {
+        if (section) window.sessionStorage.setItem(SECTION_STORAGE_KEY, section);
+        else window.sessionStorage.removeItem(SECTION_STORAGE_KEY);
+    } catch {
+        // Ignore storage errors
+    }
+}
+
 const FALLBACK_CONFIG: AppConfig = {
     fee: 15,
     months: DEFAULT_MONTHS,
@@ -42,11 +64,18 @@ const FALLBACK_CONFIG: AppConfig = {
 };
 
 export default function App() {
+    const initialSession = useMemo(() => getStoredSessionHint(), []);
     const [config, setConfig] = useState<AppConfig>(FALLBACK_CONFIG);
-    const [admin, setAdmin] = useState(false);
-    const [leaderName, setLeaderName] = useState('القائد الرئيسي');
-    const [leaderRole, setLeaderRole] = useState<LeaderRole>('leader');
-    const [activeSection, setActiveSection] = useState<ServantSection>('hub');
+    const [admin, setAdmin] = useState(initialSession.admin);
+    const [leaderName, setLeaderName] = useState(initialSession.leaderName ?? 'القائد الرئيسي');
+    const [leaderRole, setLeaderRole] = useState<LeaderRole>(initialSession.role ?? 'leader');
+    const [activeSection, setActiveSectionState] = useState<ServantSection>(() =>
+        initialSession.admin ? getStoredSection(initialSession.role === 'owner') : 'hub',
+    );
+    const setActiveSection = useCallback((section: ServantSection) => {
+        setActiveSectionState(section);
+        setStoredSection(section);
+    }, []);
     const [adminTab, setAdminTab] = useState<AdminTab>('payments');
     const [showLogin, setShowLogin] = useState(false);
 
@@ -145,6 +174,10 @@ export default function App() {
                 setYearMeta(paymentsRes.meta ?? {});
                 if (authRes.admin) {
                     await loadAdminExtras(initialYear, resolvedRole);
+                } else {
+                    setStoredToken(null);
+                    setStoredSection(null);
+                    setActiveSectionState('hub');
                 }
                 if (boysRes.boys.length > 0) {
                     setSelectedBoy(boysRes.boys[0].n);
@@ -182,15 +215,16 @@ export default function App() {
             ]);
             setBoys(boysRes.boys);
         },
-        [year, loadPayments, loadAdminExtras],
+        [year, loadPayments, loadAdminExtras, setActiveSection],
     );
 
     const handleLogout = useCallback(() => {
         setStoredToken(null);
+        setStoredSection(null);
         setAdmin(false);
         setLeaderName('القائد الرئيسي');
         setLeaderRole('leader');
-        setActiveSection('hub');
+        setActiveSectionState('hub');
         setAdminTab('payments');
         setMobileDetailOpen(false);
         setPendingRequests([]);

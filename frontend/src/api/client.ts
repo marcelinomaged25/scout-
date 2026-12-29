@@ -45,6 +45,31 @@ export function setStoredToken(token: string | null) {
     }
 }
 
+export function getStoredSessionHint(): { admin: boolean; leaderName?: string; role?: LeaderRole } {
+    const token = getStoredToken();
+    if (!token || !token.includes('.')) return { admin: false };
+    try {
+        const [payloadPart] = token.split('.');
+        if (!payloadPart) return { admin: false };
+        const base64 = payloadPart.replace(/-/g, '+').replace(/_/g, '/');
+        const padded = base64 + '='.repeat((4 - (base64.length % 4)) % 4);
+        const binary = window.atob(padded);
+        const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+        const decoded = JSON.parse(new TextDecoder().decode(bytes)) as {
+            role?: unknown;
+            name?: unknown;
+            exp?: unknown;
+        };
+        const exp = Number(decoded.exp);
+        if (!Number.isFinite(exp) || Date.now() > exp) return { admin: false };
+        if (decoded.role !== 'owner' && decoded.role !== 'leader') return { admin: false };
+        if (typeof decoded.name !== 'string' || !decoded.name.trim()) return { admin: false };
+        return { admin: true, leaderName: decoded.name, role: decoded.role };
+    } catch {
+        return { admin: false };
+    }
+}
+
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     const token = getStoredToken();
     const headers = new Headers(options.headers);
