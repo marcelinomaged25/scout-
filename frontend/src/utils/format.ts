@@ -84,3 +84,75 @@ export function getDueScopeCount(
     }
     return Math.min(maxMonths, openCount + advanceSet.size);
 }
+
+/**
+ * Returns cumulative month indices (0..11) in `year` that are overdue for reminders:
+ * a month becomes due ONLY on its last day (e.g. Jan 31) or after it has ended.
+ * For quarterly mode (interval = 3), months become due at the end of each quarter (Mar 31, Jun 30, Sep 30, Dec 31).
+ */
+export function getDueReminderMonths(
+    year: string,
+    interval: 1 | 3 = 1,
+    now: Date = new Date(),
+): number[] {
+    const targetYear = Number(year);
+    const curYear = now.getFullYear();
+    if (!Number.isInteger(targetYear) || targetYear > curYear) {
+        return [];
+    }
+
+    let endedCount = 12;
+    if (targetYear === curYear) {
+        const curMonth = now.getMonth(); // 0..11
+        const curDay = now.getDate();
+        const lastDayOfCurMonth = new Date(curYear, curMonth + 1, 0).getDate();
+        endedCount = curDay >= lastDayOfCurMonth ? curMonth + 1 : curMonth;
+    }
+
+    if (endedCount <= 0) return [];
+
+    const effectiveCount = interval === 3 ? Math.floor(endedCount / 3) * 3 : endedCount;
+    if (effectiveCount <= 0) return [];
+
+    return Array.from({ length: effectiveCount }, (_, i) => i);
+}
+
+/**
+ * Returns a human-readable Arabic date for the next upcoming reminder trigger
+ * (e.g. "31 يناير 2027" for monthly or "31 مارس 2027" for quarterly).
+ */
+export function getNextReminderDateLabel(
+    year: string,
+    interval: 1 | 3 = 1,
+    months: string[] = DEFAULT_MONTHS,
+    now: Date = new Date(),
+): string {
+    const targetYear = Number(year);
+    const curYear = now.getFullYear();
+    const safeYear = Number.isInteger(targetYear) ? targetYear : curYear;
+
+    let nextMonthIdx: number;
+    if (safeYear > curYear) {
+        nextMonthIdx = interval === 3 ? 2 : 0;
+    } else if (safeYear < curYear) {
+        nextMonthIdx = 11;
+    } else {
+        const curMonth = now.getMonth();
+        const curDay = now.getDate();
+        const lastDay = new Date(curYear, curMonth + 1, 0).getDate();
+        if (interval === 3) {
+            const quarterEnd = Math.floor(curMonth / 3) * 3 + 2;
+            const quarterLastDay = new Date(curYear, quarterEnd + 1, 0).getDate();
+            nextMonthIdx =
+                curMonth === quarterEnd && curDay >= quarterLastDay
+                    ? Math.min(11, quarterEnd + 3)
+                    : quarterEnd;
+        } else {
+            nextMonthIdx = curDay >= lastDay ? Math.min(11, curMonth + 1) : curMonth;
+        }
+    }
+
+    const lastDayNum = new Date(safeYear, nextMonthIdx + 1, 0).getDate();
+    const monthName = months[nextMonthIdx] ?? '';
+    return `${lastDayNum} ${monthName} ${safeYear}`;
+}

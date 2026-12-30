@@ -3383,3 +3383,39 @@ textarea.app-input,
 .app-modal .app-field {
     flex: none;
 }
+
+/* ── End-of-Month Calm Reminder State & Telegram Interval Row ─────────── */
+.app-reminder-calm {
+    padding: 24px 20px;
+    border-radius: 22px;
+    border: 2px dashed var(--border);
+    background: var(--surface-page);
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+}
+
+.app-reminder-calm strong {
+    font-size: 16px;
+    font-weight: 900;
+    color: var(--ink);
+}
+
+.app-reminder-calm p {
+    margin: 0;
+    max-width: 520px;
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--muted);
+    line-height: 1.7;
+}
+
+.app-tg-interval-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding-inline-start: 26px;
+}

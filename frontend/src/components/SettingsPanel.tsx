@@ -13,11 +13,14 @@ export interface SettingsPanelProps {
         chatId: string;
         notifyOnPending: boolean;
         notifyOnExpense: boolean;
+        notifyOnOverdue: boolean;
+        overdueInterval: 1 | 3;
     }) => Promise<TelegramConfig>;
     onDetectTelegramChat: (
         botToken?: string,
     ) => Promise<{ chatId: string; chatTitle: string; username: string | null }>;
     onTestTelegram: () => Promise<void>;
+    onSendOverdueTelegram: () => Promise<{ ok: boolean; sent: boolean; overdueCount?: number }>;
     onAddLeader: (name: string, password: string) => Promise<void>;
     onDeleteLeader: (id: string) => Promise<void>;
     onRefreshAudit: () => Promise<void>;
@@ -41,6 +44,7 @@ export function SettingsPanel({
     onSaveTelegram,
     onDetectTelegramChat,
     onTestTelegram,
+    onSendOverdueTelegram,
     onAddLeader,
     onDeleteLeader,
     onRefreshAudit,
@@ -51,8 +55,12 @@ export function SettingsPanel({
     const [tgChatId, setTgChatId] = useState(telegramConfig?.chatId ?? '');
     const [tgNotifyPending, setTgNotifyPending] = useState(telegramConfig?.notifyOnPending ?? true);
     const [tgNotifyExpense, setTgNotifyExpense] = useState(telegramConfig?.notifyOnExpense ?? true);
+    const [tgNotifyOverdue, setTgNotifyOverdue] = useState(telegramConfig?.notifyOnOverdue ?? true);
+    const [tgOverdueInterval, setTgOverdueInterval] = useState<1 | 3>(
+        telegramConfig?.overdueInterval ?? 1,
+    );
     const [tgDetectedLabel, setTgDetectedLabel] = useState('');
-    const [tgBusyAction, setTgBusyAction] = useState<'save' | 'detect' | 'test' | null>(null);
+    const [tgBusyAction, setTgBusyAction] = useState<'save' | 'detect' | 'test' | 'overdue' | null>(null);
     const [tgOk, setTgOk] = useState('');
     const [tgError, setTgError] = useState('');
 
@@ -62,6 +70,8 @@ export function SettingsPanel({
         setTgChatId(telegramConfig.chatId);
         setTgNotifyPending(telegramConfig.notifyOnPending);
         setTgNotifyExpense(telegramConfig.notifyOnExpense);
+        setTgNotifyOverdue(telegramConfig.notifyOnOverdue ?? true);
+        setTgOverdueInterval(telegramConfig.overdueInterval ?? 1);
     }, [telegramConfig]);
 
     // --- Leaders state ---
@@ -127,11 +137,15 @@ export function SettingsPanel({
                 chatId: string;
                 notifyOnPending: boolean;
                 notifyOnExpense: boolean;
+                notifyOnOverdue: boolean;
+                overdueInterval: 1 | 3;
             } = {
                 enabled: tgEnabled,
                 chatId: cleanChatId,
                 notifyOnPending: tgNotifyPending,
                 notifyOnExpense: tgNotifyExpense,
+                notifyOnOverdue: tgNotifyOverdue,
+                overdueInterval: tgOverdueInterval,
             };
             if (cleanToken) {
                 payload.botToken = cleanToken;
@@ -142,6 +156,8 @@ export function SettingsPanel({
             setTgChatId(updated.chatId);
             setTgNotifyPending(updated.notifyOnPending);
             setTgNotifyExpense(updated.notifyOnExpense);
+            setTgNotifyOverdue(updated.notifyOnOverdue);
+            setTgOverdueInterval(updated.overdueInterval);
             setTgOk('تم حفظ إعدادات تليجرام بنجاح.');
         } catch (err) {
             setTgError(err instanceof Error ? err.message : 'تعذر حفظ إعدادات تليجرام.');
@@ -159,6 +175,22 @@ export function SettingsPanel({
             setTgOk('تم إرسال رسالة تجريبية على تليجرام — راجع الشات للتأكد.');
         } catch (err) {
             setTgError(err instanceof Error ? err.message : 'فشل إرسال الرسالة التجريبية.');
+        } finally {
+            setTgBusyAction(null);
+        }
+    }
+
+    async function handleSendOverdueNow() {
+        setTgOk('');
+        setTgError('');
+        setTgBusyAction('overdue');
+        try {
+            const res = await onSendOverdueTelegram();
+            setTgOk(
+                `تم إرسال كشف المتأخرين على تليجرام (${res.overdueCount ?? 0} فرد) — راجع الشات.`,
+            );
+        } catch (err) {
+            setTgError(err instanceof Error ? err.message : 'فشل إرسال كشف المتأخرين.');
         } finally {
             setTgBusyAction(null);
         }
@@ -338,8 +370,42 @@ export function SettingsPanel({
                                 onChange={(e) => setTgNotifyExpense(e.target.checked)}
                                 disabled={tgBusyAction !== null}
                             />
-                            <span>تنبيه عند تسجيل مصروف جديد في الخزنة</span>
+                            <span>تنبيه عند تسجيل مصروف أو دعم جديد في الخزنة</span>
                         </label>
+
+                        <label className="app-tg-check">
+                            <input
+                                type="checkbox"
+                                checked={tgNotifyOverdue}
+                                onChange={(e) => setTgNotifyOverdue(e.target.checked)}
+                                disabled={tgBusyAction !== null}
+                            />
+                            <span>
+                                كشف تلقائي آخر يوم في الشهر (8 مساءً بتوقيت مصر) بأسماء المتأخرين تراكمياً
+                            </span>
+                        </label>
+
+                        {tgNotifyOverdue ? (
+                            <div className="app-tg-interval-row" role="group" aria-label="تكرار كشف المتأخرين">
+                                <span className="app-tg-label">التكرار:</span>
+                                <button
+                                    type="button"
+                                    className={`app-pill is-sm${tgOverdueInterval === 1 ? ' is-active' : ''}`}
+                                    onClick={() => setTgOverdueInterval(1)}
+                                    disabled={tgBusyAction !== null}
+                                >
+                                    آخر كل شهر
+                                </button>
+                                <button
+                                    type="button"
+                                    className={`app-pill is-sm${tgOverdueInterval === 3 ? ' is-active' : ''}`}
+                                    onClick={() => setTgOverdueInterval(3)}
+                                    disabled={tgBusyAction !== null}
+                                >
+                                    آخر كل 3 شهور
+                                </button>
+                            </div>
+                        ) : null}
                     </div>
 
                     <div className="app-tg-actions">
@@ -357,6 +423,16 @@ export function SettingsPanel({
                             onClick={handleTestTelegram}
                         >
                             {tgBusyAction === 'test' ? 'جارٍ الإرسال...' : 'إرسال رسالة تجريبية'}
+                        </button>
+                        <button
+                            type="button"
+                            className="app-btn-ghost"
+                            disabled={tgBusyAction !== null}
+                            onClick={handleSendOverdueNow}
+                        >
+                            {tgBusyAction === 'overdue'
+                                ? 'جارٍ إرسال الكشف...'
+                                : 'إرسال كشف المتأخرين الآن'}
                         </button>
                     </div>
 

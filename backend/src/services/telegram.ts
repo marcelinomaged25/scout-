@@ -1,11 +1,12 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { config } from '../config.js';
+import { config, getActiveYear, MIN_YEAR } from '../config.js';
 import { store } from '../db/store.js';
 import type { TelegramConfig } from '../types/index.js';
 
 const SETTINGS_KEY = 'telegram_config';
+const LAST_OVERDUE_SENT_KEY = 'telegram_last_overdue_sent';
 const TELEGRAM_API_BASE = 'https://api.telegram.org';
 const REQUEST_TIMEOUT_MS = 8000;
 const PHOTO_UPLOAD_TIMEOUT_MS = 10000;
@@ -28,6 +29,8 @@ interface StoredTelegramConfig {
     chatId: string;
     notifyOnPending: boolean;
     notifyOnExpense: boolean;
+    notifyOnOverdue: boolean;
+    overdueInterval: 1 | 3;
 }
 
 interface ResolvedTelegramConfig extends StoredTelegramConfig {
@@ -70,6 +73,8 @@ export interface SaveTelegramConfigInput {
     chatId?: string;
     notifyOnPending?: boolean;
     notifyOnExpense?: boolean;
+    notifyOnOverdue?: boolean;
+    overdueInterval?: 1 | 3;
 }
 
 export interface PendingTransferNotificationPayload {
@@ -164,6 +169,9 @@ async function resolveRawConfig(): Promise<ResolvedTelegramConfig> {
         typeof stored?.notifyOnPending === 'boolean' ? stored.notifyOnPending : true;
     const notifyOnExpense =
         typeof stored?.notifyOnExpense === 'boolean' ? stored.notifyOnExpense : true;
+    const notifyOnOverdue =
+        typeof stored?.notifyOnOverdue === 'boolean' ? stored.notifyOnOverdue : true;
+    const overdueInterval: 1 | 3 = stored?.overdueInterval === 3 ? 3 : 1;
 
     return {
         enabled,
@@ -171,6 +179,8 @@ async function resolveRawConfig(): Promise<ResolvedTelegramConfig> {
         chatId,
         notifyOnPending,
         notifyOnExpense,
+        notifyOnOverdue,
+        overdueInterval,
         source,
         dbBotToken,
         dbChatId,
@@ -304,6 +314,8 @@ export const telegramService = {
             chatId: raw.chatId,
             notifyOnPending: raw.notifyOnPending,
             notifyOnExpense: raw.notifyOnExpense,
+            notifyOnOverdue: raw.notifyOnOverdue,
+            overdueInterval: raw.overdueInterval,
             source: raw.source,
         };
     },
@@ -347,6 +359,14 @@ export const telegramService = {
                 typeof input.notifyOnPending === 'boolean' ? input.notifyOnPending : raw.notifyOnPending,
             notifyOnExpense:
                 typeof input.notifyOnExpense === 'boolean' ? input.notifyOnExpense : raw.notifyOnExpense,
+            notifyOnOverdue:
+                typeof input.notifyOnOverdue === 'boolean' ? input.notifyOnOverdue : raw.notifyOnOverdue,
+            overdueInterval:
+                input.overdueInterval === 3
+                    ? 3
+                    : input.overdueInterval === 1
+                      ? 1
+                      : raw.overdueInterval,
         };
 
         await store.setSetting(SETTINGS_KEY, JSON.stringify(toSave));
@@ -567,5 +587,135 @@ export const telegramService = {
         } catch (err) {
             console.error('[Telegram] notifyExpense error:', err);
         }
+    },
+
+    async sendOverdueReport(options: { force?: boolean; now?: Date } = {}): Promise<{
+        sent: boolean;
+        reason?: string;
+        overdueCount?: number;
+        totalAmount?: number;
+    }> {
+        const force = Boolean(options.force);
+        const now = options.now ?? new Date();
+        const raw = await resolveRawConfig();
+
+        if (!raw.botToken || !raw.chatId) {
+            if (force) {
+                throw new TelegramError('أكمل إعدادات Bot Token و Chat ID واحفظها الأول.');
+            }
+            return { sent: false, reason: 'not_configured' };
+        }
+
+        if (!force && (!raw.enabled || !raw.notifyOnOverdue)) {
+            return { sent: false, reason: 'disabled' };
+        }
+
+        // Compute current date in Africa/Cairo timezone
+        const cairoParts = new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'Africa/Cairo',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+        }).formatToParts(now);
+        const cairoYear = Number(cairoParts.find((p) => p.type === 'year')?.value ?? now.getFullYear());
+        const cairoMonthIdx =
+            Number(cairoParts.find((p) => p.type === 'month')?.value ?? now.getMonth() + 1) - 1;
+        const cairoDay = Number(cairoParts.find((p) => p.type === 'day')?.value ?? now.getDate());
+        const lastDayOfMonth = new Date(cairoYear, cairoMonthIdx + 1, 0).getDate();
+
+        if (!force) {
+            if (cairoYear < MIN_YEAR) {
+                return { sent: false, reason: 'before_start_year' };
+            }
+            if (cairoDay !== lastDayOfMonth) {
+                return { sent: false, reason: 'not_last_day_of_month' };
+            }
+            if (raw.overdueInterval === 3 && (cairoMonthIdx + 1) % 3 !== 0) {
+                return { sent: false, reason: 'not_quarter_end' };
+            }
+            const dedupeKey = `${cairoYear}-${String(cairoMonthIdx + 1).padStart(2, '0')}`;
+            const lastSent = await store.getSetting(LAST_OVERDUE_SENT_KEY);
+            if (lastSent === dedupeKey) {
+                return { sent: false, reason: 'already_sent' };
+            }
+        }
+
+        const targetYear = cairoYear >= MIN_YEAR ? cairoYear : getActiveYear(now);
+        const maxMonthIdx = cairoYear >= MIN_YEAR ? cairoMonthIdx : 0;
+        const dueMonthIndices = Array.from({ length: maxMonthIdx + 1 }, (_, i) => i);
+
+        const [boys, { paid }] = await Promise.all([
+            store.listBoys(false),
+            store.getYearPayments(targetYear),
+        ]);
+
+        const overdueRows = boys
+            .map((boy) => {
+                const paidMonths = paid[String(boy.n)] ?? [];
+                const missing = dueMonthIndices.filter((m) => !paidMonths.includes(m));
+                return {
+                    name: boy.name,
+                    missing,
+                    amount: missing.length * config.fee,
+                };
+            })
+            .filter((row) => row.missing.length > 0);
+
+        const totalAmount = overdueRows.reduce((sum, r) => sum + r.amount, 0);
+        const endMonthName = config.months[maxMonthIdx] ?? '';
+        const header = [
+            `⏰ <b>تقرير المتأخرين عن الاشتراك — فريق أشبال</b>`,
+            `📅 حتى نهاية شهر <b>${escapeHtml(endMonthName)} ${targetYear}</b>${
+                force && cairoYear < MIN_YEAR ? ' (معاينة تجريبية)' : ''
+            }`,
+            overdueRows.length === 0
+                ? `\n🎉 <b>ممتاز!</b> كل أفراد الفريق سددوا اشتراكاتهم بالكامل.`
+                : `👥 العدد: <b>${overdueRows.length}</b> من ${boys.length} فرد • الإجمالي: <b>${totalAmount.toLocaleString('en-US')} جنيه</b>\n`,
+        ].join('\n');
+
+        const itemLines = overdueRows.map((row, idx) => {
+            const mText = row.missing.map((m) => config.months[m] ?? String(m + 1)).join('، ');
+            return `${idx + 1}. <b>${escapeHtml(row.name)}</b> — ${escapeHtml(mText)} (${row.amount} ج)`;
+        });
+
+        // Chunk lines safely under Telegram's 4096-char limit
+        const chunks: string[] = [];
+        let current = header;
+        for (const line of itemLines) {
+            if (current.length + line.length + 2 > 3600) {
+                chunks.push(current);
+                current = line;
+            } else {
+                current += `\n${line}`;
+            }
+        }
+        chunks.push(current);
+
+        const replyMarkup = buildReplyMarkup();
+        for (let i = 0; i < chunks.length; i += 1) {
+            const body: Record<string, unknown> = {
+                chat_id: raw.chatId,
+                text: chunks[i],
+                parse_mode: 'HTML',
+            };
+            if (i === chunks.length - 1 && replyMarkup) {
+                body.reply_markup = replyMarkup;
+            }
+            const { status, data } = await callTelegramJson(raw.botToken, 'sendMessage', body);
+            if (status < 200 || status >= 300 || !data.ok) {
+                if (force) {
+                    throw new TelegramError(mapTelegramApiError(status, data.description));
+                }
+                console.error('[Telegram] sendOverdueReport failed:', status, data.description);
+                return { sent: false, reason: 'telegram_api_error' };
+            }
+        }
+
+        if (!force && cairoYear >= MIN_YEAR) {
+            const dedupeKey = `${cairoYear}-${String(cairoMonthIdx + 1).padStart(2, '0')}`;
+            await store.setSetting(LAST_OVERDUE_SENT_KEY, dedupeKey);
+        }
+
+        return { sent: true, overdueCount: overdueRows.length, totalAmount };
     },
 };

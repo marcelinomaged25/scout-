@@ -236,6 +236,8 @@ export const api = {
         chatId: string;
         notifyOnPending: boolean;
         notifyOnExpense: boolean;
+        notifyOnOverdue?: boolean;
+        overdueInterval?: 1 | 3;
     }) =>
         request<{ config: TelegramConfig }>('/telegram/config', {
             method: 'POST',
@@ -252,4 +254,12 @@ export const api = {
         request<{ ok: boolean }>('/telegram/test', {
             method: 'POST',
         }),
+
+    sendTelegramOverdue: () =>
+        request<{ ok: boolean; sent: boolean; overdueCount?: number; totalAmount?: number }>(
+            '/telegram/send-overdue',
+            {
+                method: 'POST',
+            },
+        ),
 };

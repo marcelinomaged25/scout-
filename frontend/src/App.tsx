@@ -27,7 +27,14 @@ import type {
     YearRecords,
 } from './types';
 import { exportYearToCsv } from './utils/export';
-import { DEFAULT_MONTHS, getDueScopeCount, getOpenMonthsCount, matchesBoy, normalize } from './utils/format';
+import {
+    DEFAULT_MONTHS,
+    getDueReminderMonths,
+    getDueScopeCount,
+    getOpenMonthsCount,
+    matchesBoy,
+    normalize,
+} from './utils/format';
 import { buildMonthlyLeaderSummary } from './utils/summary';
 import { buildWhatsAppReminderUrl } from './utils/whatsapp';
 
@@ -100,7 +107,6 @@ export default function App() {
     const [filter, setFilter] = useState('all');
     const [unpaidMonth, setUnpaidMonth] = useState<number | null>(null);
     const [reminderInterval, setReminderInterval] = useState<ReminderInterval>(1);
-    const [reminderPeriod, setReminderPeriod] = useState<number>(0);
     const [selectedBoy, setSelectedBoy] = useState<number | null>(null);
     const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
     const [picks, setPicks] = useState<Record<string, number[]>>({});
@@ -433,6 +439,8 @@ export default function App() {
             chatId: string;
             notifyOnPending: boolean;
             notifyOnExpense: boolean;
+            notifyOnOverdue: boolean;
+            overdueInterval: 1 | 3;
         }) => {
             const res = await api.saveTelegramConfig(input);
             setTelegramConfig(res.config);
@@ -447,6 +455,10 @@ export default function App() {
 
     const handleTestTelegram = useCallback(async () => {
         await api.testTelegram();
+    }, []);
+
+    const handleSendOverdueTelegram = useCallback(async () => {
+        return api.sendTelegramOverdue();
     }, []);
 
     const openMonthsCount = useMemo(() => getOpenMonthsCount(year), [year]);
@@ -523,15 +535,13 @@ export default function App() {
     }, [year, openMonthsCount, config.months, config.fee, boys, yearRecords, yearMeta, totalExpenses, totalSupport]);
 
     const remindersCount = useMemo(() => {
-        const targetMonths =
-            reminderInterval === 1
-                ? [Math.max(0, Math.min(config.months.length - 1, reminderPeriod))]
-                : [reminderPeriod * 3, reminderPeriod * 3 + 1, reminderPeriod * 3 + 2];
+        const dueMonths = getDueReminderMonths(year, reminderInterval);
+        if (dueMonths.length === 0) return 0;
         return boys.filter((boy) => {
             const paid = yearRecords[String(boy.n)] ?? [];
-            return targetMonths.some((m) => !paid.includes(m));
+            return dueMonths.some((m) => !paid.includes(m));
         }).length;
-    }, [boys, yearRecords, reminderInterval, reminderPeriod, config.months.length]);
+    }, [boys, year, yearRecords, reminderInterval]);
 
     const isOwner = leaderRole === 'owner';
     const effectiveSection: ServantSection =
@@ -709,6 +719,7 @@ export default function App() {
                                     onSaveTelegram={handleSaveTelegram}
                                     onDetectTelegramChat={handleDetectTelegramChat}
                                     onTestTelegram={handleTestTelegram}
+                                    onSendOverdueTelegram={handleSendOverdueTelegram}
                                     onAddLeader={handleAddLeader}
                                     onDeleteLeader={handleDeleteLeader}
                                     onRefreshAudit={handleRefreshAudit}
@@ -754,8 +765,6 @@ export default function App() {
                                         fee={config.fee}
                                         interval={reminderInterval}
                                         onIntervalChange={setReminderInterval}
-                                        periodIndex={reminderPeriod}
-                                        onPeriodIndexChange={setReminderPeriod}
                                     />
                                 </div>
                             ) : adminTab === 'pending' ? (

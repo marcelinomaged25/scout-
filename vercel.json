@@ -11,6 +11,12 @@
       "framework": "vite"
     }
   },
+  "crons": [
+    {
+      "path": "/api/telegram/cron/overdue",
+      "schedule": "0 18 28-31 * *"
+    }
+  ],
   "rewrites": [
     {
       "source": "/api/(.*)",

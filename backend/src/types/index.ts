@@ -74,5 +74,7 @@ export interface TelegramConfig {
     chatId: string;
     notifyOnPending: boolean;
     notifyOnExpense: boolean;
+    notifyOnOverdue: boolean;
+    overdueInterval: 1 | 3;
     source: 'database' | 'env' | 'none';
 }
